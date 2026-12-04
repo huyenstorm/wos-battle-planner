@@ -279,7 +279,9 @@
       marksman: parseKNumber(els.ciMarksman.value),
       attackHero: els.ciAttackHero.value,
       garrisonHero: els.ciGarrisonHero.value,
-      mainHeroes: els.ciMainHeroes ? els.ciMainHeroes.value.trim() : '',
+      offenseLineup: els.ciOffenseLineup ? els.ciOffenseLineup.value.trim() : '',
+      defenseLineup: els.ciDefenseLineup ? els.ciDefenseLineup.value.trim() : '',
+      captainLineup: els.ciCaptainLineup ? els.ciCaptainLineup.value.trim() : '',
       charms: els.ciCharms ? els.ciCharms.value.trim() : '',
       preferredRole: els.ciPreferredRole.value,
       castleMarchSec,
@@ -321,13 +323,65 @@
     els.ciMarksman.value = p.marksman ? formatCompact(p.marksman) : '';
     els.ciAttackHero.value = p.attackHero || 'Jessie Lv5';
     els.ciGarrisonHero.value = p.garrisonHero || 'Patrick Lv5';
-    if (els.ciMainHeroes) els.ciMainHeroes.value = p.mainHeroes || '';
+    if (els.ciOffenseLineup) els.ciOffenseLineup.value = p.offenseLineup || p.mainHeroes || '';
+    if (els.ciDefenseLineup) els.ciDefenseLineup.value = p.defenseLineup || '';
+    if (els.ciCaptainLineup) els.ciCaptainLineup.value = p.captainLineup || '';
     if (els.ciCharms) els.ciCharms.value = p.charms || '';
     els.ciPreferredRole.value = p.preferredRole || 'either';
     els.ciCastleMarch.value = p.castleMarchSec != null ? utils.formatMarchSeconds(p.castleMarchSec) : '';
     els.ciNotes.value = p.notes || '';
     els.ciSubmitBtn.textContent = `Update ${p.name}`;
     els.checkinForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function findLinkedCaptain(state, profile) {
+    const caps = state.captains || [];
+    const nameLower = (profile.name || '').trim().toLowerCase();
+    return caps.find((c) => c.checkinId === profile.id || (c.name || '').trim().toLowerCase() === nameLower) || null;
+  }
+
+  function togglePromoteCaptain(checkinId) {
+    const state = store.getState();
+    const p = (state.checkins || []).find((c) => c.id === checkinId);
+    if (!p) return;
+
+    const existing = findLinkedCaptain(state, p);
+    if (existing) {
+      if (!global.confirm(`Demote ${p.name} from Rally Captain back to Joiner?`)) return;
+      store.deleteCaptain(existing.id);
+      WOS.ui.showToast(`Removed ${p.name} from Rally Captains`);
+      return;
+    }
+
+    const role = p.preferredRole === 'attack' ? 'attack' : p.preferredRole === 'garrison' ? 'garrison' : 'both';
+    const powerSummary = [p.power, p.furnace, p.troopTier].filter(Boolean).join(' · ');
+    const noteParts = [
+      p.captainLineup ? `Lead: ${p.captainLineup}` : null,
+      !p.captainLineup && p.offenseLineup ? `Off: ${p.offenseLineup}` : null,
+      p.defenseLineup ? `Def: ${p.defenseLineup}` : null,
+      p.gearTier,
+      p.charms
+    ].filter(Boolean);
+
+    const captain = {
+      id: utils.uid('cap'),
+      checkinId: p.id,
+      name: p.name,
+      alliance: p.alliance || '',
+      role,
+      power: powerSummary,
+      marchTimes: {
+        castle: p.castleMarchSec != null ? p.castleMarchSec : null,
+        north: null,
+        south: null,
+        east: null,
+        west: null
+      },
+      notes: noteParts.join(' · ').slice(0, 120)
+    };
+
+    store.upsertCaptain(captain);
+    WOS.ui.showToast(`⭐ Promoted ${p.name} to Rally Captain! (Add turret marches in Captains tab)`);
   }
 
   function deleteCheckin(id) {
@@ -349,9 +403,9 @@
       return;
     }
     const samples = [
-      { name: 'Nova', alliance: 'ICE', power: '162M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', marchCap: 165000, infantry: 320000, lancer: 260000, marksman: 440000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'attack', castleMarchSec: 39, notes: 'Full Lv7 charms' },
-      { name: 'Kael', alliance: 'ICE', power: '148M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', marchCap: 155000, infantry: 290000, lancer: 240000, marksman: 390000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
-      { name: 'Ragnar', alliance: 'ICE', power: '170M', furnace: 'FC8', troopTier: 'T11', gearTier: 'Mythic T2+', marchCap: 175000, infantry: 540000, lancer: 320000, marksman: 210000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
+      { name: 'Nova', alliance: 'ICE', power: '162M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', charms: 'Lv.7 Charms', marchCap: 165000, infantry: 320000, lancer: 260000, marksman: 440000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jessie / Mia / Lynn', defenseLineup: 'Patrick / Reina / Sergey', captainLineup: 'Hector / Mia / Gwen', preferredRole: 'attack', castleMarchSec: 39, notes: 'Ready for double rallies' },
+      { name: 'Kael', alliance: 'ICE', power: '148M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', charms: 'Lv.6 Charms', marchCap: 155000, infantry: 290000, lancer: 240000, marksman: 390000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', offenseLineup: 'Jasser / Mia / Greg', defenseLineup: 'Sergey / Flint / Molly', captainLineup: '', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
+      { name: 'Ragnar', alliance: 'ICE', power: '170M', furnace: 'FC8', troopTier: 'T11', gearTier: 'Mythic T2+', charms: 'Lv.8 Inf Charms', marchCap: 175000, infantry: 540000, lancer: 320000, marksman: 210000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jeronimo / Reina / Gwen', defenseLineup: 'Patrick / Hector / Reina', captainLineup: 'Hector / Reina / Gwen', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
       { name: 'Yuki', alliance: 'ICE', power: '139M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 145000, infantry: 260000, lancer: 220000, marksman: 360000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
       { name: 'Soren', alliance: 'FURY', power: '155M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', marchCap: 160000, infantry: 480000, lancer: 290000, marksman: 190000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
       { name: 'Luna', alliance: 'ICE', power: '134M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 142000, infantry: 250000, lancer: 230000, marksman: 350000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
@@ -499,26 +553,37 @@
     const sorted = [...checkins].sort((a, b) => (b.marchCap || 0) - (a.marchCap || 0));
     els.checkinTableBody.innerHTML = sorted
       .map((p) => {
+        const isCaptain = Boolean(findLinkedCaptain(state, p));
         const allianceTag = p.alliance ? `<span class="alliance-tag">[${utils.escapeHtml(p.alliance)}]</span>` : '';
+        const capPill = isCaptain ? '<span class="captain-promoted-pill">★ Captain</span>' : '';
         const troopStr = `${formatCompact(p.infantry)} / ${formatCompact(p.lancer)} / ${formatCompact(p.marksman)}`;
+
+        const lineupLines = [
+          p.offenseLineup ? `<div class="lineup-mini"><span>Off:</span> ${utils.escapeHtml(p.offenseLineup)}</div>` : '',
+          p.defenseLineup ? `<div class="lineup-mini"><span>Def:</span> ${utils.escapeHtml(p.defenseLineup)}</div>` : '',
+          p.captainLineup ? `<div class="lineup-mini is-lead"><span>Lead:</span> ${utils.escapeHtml(p.captainLineup)}</div>` : ''
+        ].filter(Boolean).join('');
+
         return `
-          <tr>
+          <tr class="${isCaptain ? 'row-is-captain' : ''}">
             <td>
               <div class="captain-cell">
-                <div class="captain-name-line">${allianceTag}<span>${utils.escapeHtml(p.name)}</span></div>
+                <div class="captain-name-line">${allianceTag}<span>${utils.escapeHtml(p.name)}</span>${capPill}</div>
                 <div class="captain-meta">${utils.escapeHtml([p.furnace, p.power, p.gearTier, p.charms].filter(Boolean).join(' · '))}</div>
-                ${p.mainHeroes ? `<div class="captain-meta" style="color:var(--ice-400);">Main: ${utils.escapeHtml(p.mainHeroes)}</div>` : ''}
               </div>
             </td>
             <td><strong>${utils.escapeHtml(p.troopTier || 'T10')}</strong><div class="captain-meta">Cap ${formatCompact(p.marchCap)}</div></td>
             <td class="col-num" style="font-size:0.82rem;">${troopStr}</td>
             <td>
-              <div style="font-size:0.8rem;">⚔ ${utils.escapeHtml(p.attackHero || '—')}</div>
-              <div class="captain-meta">🛡 ${utils.escapeHtml(p.garrisonHero || '—')}</div>
+              <div style="font-size:0.78rem;">⚔ ${utils.escapeHtml(p.attackHero || '—')} · 🛡 ${utils.escapeHtml(p.garrisonHero || '—')}</div>
+              ${lineupLines}
             </td>
             <td class="col-num">${p.castleMarchSec != null ? `<span class="march-val">${utils.formatMarchSeconds(p.castleMarchSec)}</span>` : '<span class="march-empty">—</span>'}</td>
             <td class="col-actions">
               <div class="row-actions">
+                <button type="button" class="btn ${isCaptain ? 'btn-amber' : 'btn-secondary'} btn-xs commander-only" data-action="promote-ci" data-id="${utils.escapeHtml(p.id)}" title="${isCaptain ? 'Remove from Rally Captains' : 'Promote to Rally Captain'}">
+                  ${isCaptain ? '★ Captain' : '⭐ Make Captain'}
+                </button>
                 <button type="button" class="btn btn-ghost btn-xs" data-action="edit-ci" data-id="${utils.escapeHtml(p.id)}">Edit</button>
                 <button type="button" class="btn btn-danger-ghost btn-xs commander-only" data-action="del-ci" data-id="${utils.escapeHtml(p.id)}">✕</button>
               </div>
@@ -550,7 +615,9 @@
     els.ciMarksman = document.getElementById('ciMarksman');
     els.ciAttackHero = document.getElementById('ciAttackHero');
     els.ciGarrisonHero = document.getElementById('ciGarrisonHero');
-    els.ciMainHeroes = document.getElementById('ciMainHeroes');
+    els.ciOffenseLineup = document.getElementById('ciOffenseLineup');
+    els.ciDefenseLineup = document.getElementById('ciDefenseLineup');
+    els.ciCaptainLineup = document.getElementById('ciCaptainLineup');
     els.ciCharms = document.getElementById('ciCharms');
     els.ciPreferredRole = document.getElementById('ciPreferredRole');
     els.ciCastleMarch = document.getElementById('ciCastleMarch');
@@ -589,7 +656,8 @@
     els.checkinTableBody.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
-      if (btn.dataset.action === 'edit-ci') editCheckin(btn.dataset.id);
+      if (btn.dataset.action === 'promote-ci') togglePromoteCaptain(btn.dataset.id);
+      else if (btn.dataset.action === 'edit-ci') editCheckin(btn.dataset.id);
       else if (btn.dataset.action === 'del-ci') deleteCheckin(btn.dataset.id);
     });
   }

@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=1.4.0" />
+  <link rel="stylesheet" href="styles.css?v=1.5.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +24,7 @@
               <span class="pulse-dot"></span> Local Mode
             </span>
             <span class="dot-sep">•</span>
-            <span id="appVersionBadge" class="version-tag">v1.4.0</span>
+            <span id="appVersionBadge" class="version-tag">v1.5.0</span>
           </div>
         </div>
       </div>
@@ -773,20 +773,36 @@
               </div>
             </div>
 
-            <div class="form-grid" style="grid-template-columns: 1.4fr 1fr;">
-              <div class="form-field">
-                <label for="ciMainHeroes">Main March Heroes (Inf / Lan / Marks)</label>
-                <input type="text" id="ciMainHeroes" placeholder="e.g. Hector / Mia / Gwen" maxlength="60" />
+            <div class="march-inputs-block">
+              <div class="march-inputs-header">
+                <span class="march-inputs-title">Pre-Planned Hero Lineups (3 Heroes Each)</span>
+                <span class="march-inputs-hint">Enter your planned Offensive, Defensive, and (if leading) Rally Captain 3-hero marches.</span>
               </div>
-              <div class="form-field">
-                <label for="ciCharms">Chief Charms / Hero Gear Note</label>
-                <input type="text" id="ciCharms" placeholder="e.g. Lv.7 Charms · Red Inf Gear" maxlength="60" />
+              <div class="form-grid form-grid-lineups" style="margin-bottom: 0;">
+                <div class="form-field">
+                  <label for="ciOffenseLineup">⚔ Offensive Lineup</label>
+                  <input type="text" id="ciOffenseLineup" placeholder="e.g. Jessie / Mia / Lynn" maxlength="60" />
+                </div>
+                <div class="form-field">
+                  <label for="ciDefenseLineup">🛡 Defensive / Garrison Lineup</label>
+                  <input type="text" id="ciDefenseLineup" placeholder="e.g. Patrick / Sergey / Reina" maxlength="60" />
+                </div>
+                <div class="form-field march-field-castle">
+                  <label for="ciCaptainLineup">👑 Rally Captain Lineup</label>
+                  <input type="text" id="ciCaptainLineup" placeholder="e.g. Jeronimo / Mia / Gwen" maxlength="60" />
+                </div>
               </div>
             </div>
 
-            <div class="form-field">
-              <label for="ciNotes">Notes (Availability, Teleport Status)</label>
-              <input type="text" id="ciNotes" placeholder="e.g. Online full 6 hours, parked near Castle" maxlength="100" />
+            <div class="form-grid" style="grid-template-columns: 1fr 1.4fr;">
+              <div class="form-field">
+                <label for="ciCharms">Chief Charms / Hero Gear</label>
+                <input type="text" id="ciCharms" placeholder="e.g. Lv.7 Charms · Red Inf Gear" maxlength="60" />
+              </div>
+              <div class="form-field">
+                <label for="ciNotes">Notes (Availability, Teleport Status)</label>
+                <input type="text" id="ciNotes" placeholder="e.g. Online full 6 hours, parked near Castle" maxlength="100" />
+              </div>
             </div>
 
             <div class="form-actions">
@@ -824,9 +840,9 @@
                 <th>Player &amp; Gear</th>
                 <th>Tier / Cap</th>
                 <th class="col-num">Troops (Inf / Lan / Marks)</th>
-                <th>Joiner Heroes (Atk / Gar)</th>
+                <th>Joiner Heroes &amp; Lineups</th>
                 <th class="col-num">Castle March</th>
-                <th class="col-actions">Actions</th>
+                <th class="col-actions">Captain / Actions</th>
               </tr>
             </thead>
             <tbody id="ciTableBody"></tbody>
@@ -1119,17 +1135,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=1.4.0"></script>
+  <script defer src="js/firebase-config.js?v=1.5.0"></script>
 
-  <script defer src="js/utils.js?v=1.4.0"></script>
-  <script defer src="js/store.js?v=1.4.0"></script>
-  <script defer src="js/audio.js?v=1.4.0"></script>
-  <script defer src="js/rallySync.js?v=1.4.0"></script>
-  <script defer src="js/battlefield.js?v=1.4.0"></script>
-  <script defer src="js/squadsBuffs.js?v=1.4.0"></script>
-  <script defer src="js/rosterCheckin.js?v=1.4.0"></script>
-  <script defer src="js/enemyIntel.js?v=1.4.0"></script>
-  <script defer src="js/liveRoom.js?v=1.4.0"></script>
-  <script defer src="js/app.js?v=1.4.0"></script>
+  <script defer src="js/utils.js?v=1.5.0"></script>
+  <script defer src="js/store.js?v=1.5.0"></script>
+  <script defer src="js/audio.js?v=1.5.0"></script>
+  <script defer src="js/rallySync.js?v=1.5.0"></script>
+  <script defer src="js/battlefield.js?v=1.5.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.5.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.5.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.5.0"></script>
+  <script defer src="js/liveRoom.js?v=1.5.0"></script>
+  <script defer src="js/app.js?v=1.5.0"></script>
 </body>
 </html>

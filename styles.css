@@ -2419,3 +2419,47 @@ body.viewer-mode #leadInSelect {
     grid-column: span 2;
   }
 }
+
+/* ---------- Captain Promotion & Pre-Planned Lineup Pills ---------- */
+.captain-promoted-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--amber-glow);
+  color: var(--amber-400);
+  border: 1px solid var(--border-amber);
+}
+
+.row-is-captain {
+  background: rgba(245, 158, 11, 0.05);
+}
+
+.lineup-mini {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.lineup-mini span {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.lineup-mini.is-lead {
+  color: var(--amber-400);
+}
+
+.lineup-mini.is-lead span {
+  color: var(--amber-400);
+}
+
+.form-grid-lineups {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 720px) {
+  .form-grid-lineups {
+    grid-template-columns: 1fr;
+  }
+}
