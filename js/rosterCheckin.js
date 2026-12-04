@@ -32,9 +32,18 @@
 
   const TIER_SCORES = {
     'T11': 100,
-    'T10': 82,
-    'T9': 60,
-    'T8 or lower': 35
+    'T10 FC5+': 96,
+    'T10 FC4': 92,
+    'T10 FC3': 88,
+    'T10 FC2': 82,
+    'T10 FC1': 76,
+    'T10': 70,
+    'T9 FC3': 62,
+    'T9 FC2': 58,
+    'T9 FC1': 54,
+    'T9': 48,
+    'T8 or below': 30,
+    'T8 or lower': 30
   };
 
   const GEAR_SCORES = {
@@ -65,26 +74,36 @@
     return String(val);
   }
 
+  function getTierScore(tier) {
+    return TIER_SCORES[tier] || 55;
+  }
+
   /* ---------- Efficiency Scoring & Auto-Optimizer ---------- */
   function scorePlayerForAttack(p) {
     const heroScore = ATTACK_HERO_SCORES[p.attackHero] || 35;
-    const tierScore = TIER_SCORES[p.troopTier] || 60;
+    // Attack relies heavily on Marksman + Lancer troop tiers (and Infantry front line)
+    const infSc = getTierScore(p.infTier || p.troopTier);
+    const lanSc = getTierScore(p.lanTier || p.troopTier);
+    const marksSc = getTierScore(p.marksTier || p.troopTier);
+    const tierScore = marksSc * 0.45 + infSc * 0.3 + lanSc * 0.25;
     const gearScore = GEAR_SCORES[p.gearTier] || 50;
     const totalTroops = Math.max(1, (p.infantry || 0) + (p.lancer || 0) + (p.marksman || 0));
-    const offenseRatio = ((p.marksman || 0) + (p.lancer || 0)) / totalTroops; // Attack rallies love Marksman/Lancer depth
-    const capScore = Math.min(100, ((p.marchCap || 100000) / 180000) * 100);
+    const offenseRatio = ((p.marksman || 0) + (p.lancer || 0)) / totalTroops;
+    const capScore = Math.min(100, ((p.marchCap || 100000) / 160000) * 100);
     const prefBonus = p.preferredRole === 'attack' ? 12 : p.preferredRole === 'garrison' ? -18 : 0;
     return Math.round(heroScore * 0.42 + tierScore * 0.22 + capScore * 0.16 + gearScore * 0.1 + offenseRatio * 100 * 0.1 + prefBonus);
   }
 
   function scorePlayerForGarrison(p) {
     const heroScore = GARRISON_HERO_SCORES[p.garrisonHero] || 35;
-    const tierScore = TIER_SCORES[p.troopTier] || 60;
+    // Garrison relies heavily on Infantry + Lancer troop tiers (60/40/0)
+    const infSc = getTierScore(p.infTier || p.troopTier);
+    const lanSc = getTierScore(p.lanTier || p.troopTier);
+    const tierScore = infSc * 0.65 + lanSc * 0.35;
     const gearScore = GEAR_SCORES[p.gearTier] || 50;
     const totalTroops = Math.max(1, (p.infantry || 0) + (p.lancer || 0) + (p.marksman || 0));
-    const infRatio = (p.infantry || 0) / totalTroops; // Garrison loves heavy Infantry (60/40/0)
-    const capScore = Math.min(100, ((p.marchCap || 100000) / 180000) * 100);
-    // Faster castle march helps urgent garrison refills!
+    const infRatio = (p.infantry || 0) / totalTroops;
+    const capScore = Math.min(100, ((p.marchCap || 100000) / 160000) * 100);
     const speedBonus = p.castleMarchSec != null && p.castleMarchSec <= 45 ? 10 : p.castleMarchSec != null && p.castleMarchSec <= 65 ? 5 : 0;
     const prefBonus = p.preferredRole === 'garrison' ? 14 : p.preferredRole === 'attack' ? -15 : 0;
     return Math.round(heroScore * 0.4 + tierScore * 0.2 + capScore * 0.15 + infRatio * 100 * 0.15 + gearScore * 0.1 + speedBonus + prefBonus);
@@ -275,8 +294,11 @@
       gearTier: els.ciGearTier.value,
       marchCap: parseKNumber(els.ciMarchCap.value) || 120000,
       infantry: parseKNumber(els.ciInfantry.value),
+      infTier: els.ciInfTier ? els.ciInfTier.value : els.ciTroopTier.value,
       lancer: parseKNumber(els.ciLancer.value),
+      lanTier: els.ciLanTier ? els.ciLanTier.value : els.ciTroopTier.value,
       marksman: parseKNumber(els.ciMarksman.value),
+      marksTier: els.ciMarksTier ? els.ciMarksTier.value : els.ciTroopTier.value,
       attackHero: els.ciAttackHero.value,
       garrisonHero: els.ciGarrisonHero.value,
       offenseLineup: els.ciOffenseLineup ? els.ciOffenseLineup.value.trim() : '',
@@ -314,13 +336,16 @@
     els.ciName.value = p.name || '';
     els.ciAlliance.value = p.alliance || '';
     els.ciPower.value = p.power || '';
-    els.ciFurnace.value = p.furnace || 'FC6';
+    els.ciFurnace.value = p.furnace || 'FC1';
     els.ciTroopTier.value = p.troopTier || 'T10';
-    els.ciGearTier.value = p.gearTier || 'Mythic';
+    els.ciGearTier.value = p.gearTier || 'Epic T1+';
     els.ciMarchCap.value = p.marchCap ? formatCompact(p.marchCap) : '';
     els.ciInfantry.value = p.infantry ? formatCompact(p.infantry) : '';
+    if (els.ciInfTier) els.ciInfTier.value = p.infTier || p.troopTier || 'T10';
     els.ciLancer.value = p.lancer ? formatCompact(p.lancer) : '';
+    if (els.ciLanTier) els.ciLanTier.value = p.lanTier || p.troopTier || 'T10';
     els.ciMarksman.value = p.marksman ? formatCompact(p.marksman) : '';
+    if (els.ciMarksTier) els.ciMarksTier.value = p.marksTier || p.troopTier || 'T10';
     els.ciAttackHero.value = p.attackHero || 'Jessie Lv5';
     els.ciGarrisonHero.value = p.garrisonHero || 'Patrick Lv5';
     if (els.ciOffenseLineup) els.ciOffenseLineup.value = p.offenseLineup || p.mainHeroes || '';
@@ -403,18 +428,18 @@
       return;
     }
     const samples = [
-      { name: 'Nova', alliance: 'ICE', power: '162M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', charms: 'Lv.7 Charms', marchCap: 165000, infantry: 320000, lancer: 260000, marksman: 440000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jessie / Mia / Lynn', defenseLineup: 'Patrick / Reina / Sergey', captainLineup: 'Hector / Mia / Gwen', preferredRole: 'attack', castleMarchSec: 39, notes: 'Ready for double rallies' },
-      { name: 'Kael', alliance: 'ICE', power: '148M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', charms: 'Lv.6 Charms', marchCap: 155000, infantry: 290000, lancer: 240000, marksman: 390000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', offenseLineup: 'Jasser / Mia / Greg', defenseLineup: 'Sergey / Flint / Molly', captainLineup: '', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
-      { name: 'Ragnar', alliance: 'ICE', power: '170M', furnace: 'FC8', troopTier: 'T11', gearTier: 'Mythic T2+', charms: 'Lv.8 Inf Charms', marchCap: 175000, infantry: 540000, lancer: 320000, marksman: 210000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jeronimo / Reina / Gwen', defenseLineup: 'Patrick / Hector / Reina', captainLineup: 'Hector / Reina / Gwen', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
-      { name: 'Yuki', alliance: 'ICE', power: '139M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 145000, infantry: 260000, lancer: 220000, marksman: 360000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
-      { name: 'Soren', alliance: 'FURY', power: '155M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', marchCap: 160000, infantry: 480000, lancer: 290000, marksman: 190000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
-      { name: 'Luna', alliance: 'ICE', power: '134M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 142000, infantry: 250000, lancer: 230000, marksman: 350000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
-      { name: 'Dante', alliance: 'FURY', power: '151M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', marchCap: 152000, infantry: 310000, lancer: 270000, marksman: 380000, attackHero: 'Jasser Lv5', garrisonHero: 'Walis Bokan Lv5', preferredRole: 'either', castleMarchSec: 42, notes: '' },
-      { name: 'Freya', alliance: 'FURY', power: '142M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 148000, infantry: 460000, lancer: 280000, marksman: 170000, attackHero: 'Seo-yoon Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 41, notes: 'Garrison refill ready' },
-      { name: 'Boreal', alliance: 'ICE', power: '126M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Epic T1+', marchCap: 135000, infantry: 240000, lancer: 210000, marksman: 310000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv4', preferredRole: 'either', castleMarchSec: 53, notes: '' },
-      { name: 'Aegis', alliance: 'FURY', power: '144M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic', marchCap: 150000, infantry: 510000, lancer: 260000, marksman: 160000, attackHero: 'Other / Low', garrisonHero: 'Ling Xue Lv5', preferredRole: 'garrison', castleMarchSec: 35, notes: 'Parked right on Castle' },
-      { name: 'Kira', alliance: 'ICE', power: '118M', furnace: 'FC5', troopTier: 'T10', gearTier: 'Epic T1+', marchCap: 130000, infantry: 220000, lancer: 190000, marksman: 280000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 50, notes: '' },
-      { name: 'Tundra', alliance: 'FURY', power: '112M', furnace: 'FC5', troopTier: 'T10', gearTier: 'Epic', marchCap: 125000, infantry: 280000, lancer: 200000, marksman: 220000, attackHero: 'Jessie Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 49, notes: '' }
+      { name: 'Nova', alliance: 'ICE', power: '98M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC2', marksTier: 'T10 FC3', gearTier: 'Mythic T1', charms: 'Lv.5 Charms', marchCap: 148000, infantry: 280000, lancer: 210000, marksman: 360000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jessie / Flint / Alonso', defenseLineup: 'Patrick / Flint / Molly', captainLineup: 'Jeronimo / Flint / Alonso', preferredRole: 'attack', castleMarchSec: 39, notes: 'FC3 Inf + Marks ready' },
+      { name: 'Kael', alliance: 'ICE', power: '86M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC2', gearTier: 'Mythic', charms: 'Lv.4 Charms', marchCap: 138000, infantry: 240000, lancer: 190000, marksman: 310000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', offenseLineup: 'Jasser / Molly / Bahiti', defenseLineup: 'Sergey / Flint / Molly', captainLineup: '', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
+      { name: 'Ragnar', alliance: 'ICE', power: '104M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC3', marksTier: 'T10 FC2', gearTier: 'Mythic T1', charms: 'Lv.5 Inf Charms', marchCap: 152000, infantry: 420000, lancer: 250000, marksman: 180000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jeronimo / Philly / Alonso', defenseLineup: 'Patrick / Sergey / Philly', captainLineup: 'Jeronimo / Philly / Alonso', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
+      { name: 'Yuki', alliance: 'ICE', power: '74M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10', marksTier: 'T10 FC1', gearTier: 'Epic T1+', marchCap: 128000, infantry: 210000, lancer: 170000, marksman: 280000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
+      { name: 'Soren', alliance: 'FURY', power: '89M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC2', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 140000, infantry: 360000, lancer: 220000, marksman: 160000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
+      { name: 'Luna', alliance: 'ICE', power: '68M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T10', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 122000, infantry: 190000, lancer: 165000, marksman: 250000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
+      { name: 'Dante', alliance: 'FURY', power: '81M', furnace: 'FC2', troopTier: 'T10 FC1', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 135000, infantry: 240000, lancer: 200000, marksman: 290000, attackHero: 'Jasser Lv5', garrisonHero: 'Walis Bokan Lv5', preferredRole: 'either', castleMarchSec: 42, notes: '' },
+      { name: 'Freya', alliance: 'FURY', power: '72M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 130000, infantry: 330000, lancer: 210000, marksman: 140000, attackHero: 'Seo-yoon Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 41, notes: 'Garrison refill ready' },
+      { name: 'Boreal', alliance: 'ICE', power: '58M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T9', marksTier: 'T10', gearTier: 'Epic', marchCap: 115000, infantry: 170000, lancer: 140000, marksman: 220000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv4', preferredRole: 'either', castleMarchSec: 53, notes: '' },
+      { name: 'Aegis', alliance: 'FURY', power: '77M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 132000, infantry: 380000, lancer: 195000, marksman: 120000, attackHero: 'Other / Low', garrisonHero: 'Ling Xue Lv5', preferredRole: 'garrison', castleMarchSec: 35, notes: 'Parked right on Castle' },
+      { name: 'Kira', alliance: 'ICE', power: '49M', furnace: 'F29 or below', troopTier: 'T9', infTier: 'T9', lanTier: 'T9', marksTier: 'T9', gearTier: 'Epic', marchCap: 105000, infantry: 150000, lancer: 130000, marksman: 190000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 50, notes: '' },
+      { name: 'Tundra', alliance: 'FURY', power: '54M', furnace: 'F30', troopTier: 'T9 FC1', infTier: 'T10', lanTier: 'T9 FC1', marksTier: 'T9 FC1', gearTier: 'Epic', marchCap: 112000, infantry: 200000, lancer: 145000, marksman: 165000, attackHero: 'Jessie Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 49, notes: '' }
     ].map((s) => ({ ...s, id: utils.uid('mem'), updatedAt: store.getServerNow() }));
 
     if (WOS.liveRoom && WOS.liveRoom.replaceAllCheckins && WOS.liveRoom.isConnected && WOS.liveRoom.isConnected()) {
@@ -535,11 +560,12 @@
     const totalInf = checkins.reduce((sum, p) => sum + (p.infantry || 0), 0);
     const totalLan = checkins.reduce((sum, p) => sum + (p.lancer || 0), 0);
     const totalMarks = checkins.reduce((sum, p) => sum + (p.marksman || 0), 0);
-    const t11Count = checkins.filter((p) => p.troopTier === 'T11').length;
+    const fcCount = checkins.filter((p) => /^FC/i.test(p.furnace || '')).length;
+    const t10Count = checkins.filter((p) => /^T1[01]/i.test(p.troopTier || p.infTier || '')).length;
 
     els.checkinKpiTroops.textContent = formatCompact(totalInf + totalLan + totalMarks);
     els.checkinKpiBreakdown.textContent = `Inf ${formatCompact(totalInf)} · Lan ${formatCompact(totalLan)} · Marks ${formatCompact(totalMarks)}`;
-    els.checkinKpiT11.textContent = `${t11Count} T11`;
+    els.checkinKpiT11.textContent = `${fcCount} FC · ${t10Count} T10+`;
 
     if (checkins.length === 0) {
       els.checkinEmpty.classList.remove('hidden');
@@ -556,7 +582,17 @@
         const isCaptain = Boolean(findLinkedCaptain(state, p));
         const allianceTag = p.alliance ? `<span class="alliance-tag">[${utils.escapeHtml(p.alliance)}]</span>` : '';
         const capPill = isCaptain ? '<span class="captain-promoted-pill">★ Captain</span>' : '';
-        const troopStr = `${formatCompact(p.infantry)} / ${formatCompact(p.lancer)} / ${formatCompact(p.marksman)}`;
+        const infT = p.infTier || p.troopTier || 'T10';
+        const lanT = p.lanTier || p.troopTier || 'T10';
+        const marksT = p.marksTier || p.troopTier || 'T10';
+        const mixedTiers = infT !== lanT || lanT !== marksT;
+        const troopHtml = mixedTiers
+          ? `<div class="troop-stack">
+               <span>Inf ${formatCompact(p.infantry)} <em>(${utils.escapeHtml(infT)})</em></span>
+               <span>Lan ${formatCompact(p.lancer)} <em>(${utils.escapeHtml(lanT)})</em></span>
+               <span>Mrk ${formatCompact(p.marksman)} <em>(${utils.escapeHtml(marksT)})</em></span>
+             </div>`
+          : `${formatCompact(p.infantry)} / ${formatCompact(p.lancer)} / ${formatCompact(p.marksman)}`;
 
         const lineupLines = [
           p.offenseLineup ? `<div class="lineup-mini"><span>Off:</span> ${utils.escapeHtml(p.offenseLineup)}</div>` : '',
@@ -573,7 +609,7 @@
               </div>
             </td>
             <td><strong>${utils.escapeHtml(p.troopTier || 'T10')}</strong><div class="captain-meta">Cap ${formatCompact(p.marchCap)}</div></td>
-            <td class="col-num" style="font-size:0.82rem;">${troopStr}</td>
+            <td class="col-num" style="font-size:0.8rem;">${troopHtml}</td>
             <td>
               <div style="font-size:0.78rem;">⚔ ${utils.escapeHtml(p.attackHero || '—')} · 🛡 ${utils.escapeHtml(p.garrisonHero || '—')}</div>
               ${lineupLines}
@@ -611,8 +647,11 @@
     els.ciGearTier = document.getElementById('ciGearTier');
     els.ciMarchCap = document.getElementById('ciMarchCap');
     els.ciInfantry = document.getElementById('ciInfantry');
+    els.ciInfTier = document.getElementById('ciInfTier');
     els.ciLancer = document.getElementById('ciLancer');
+    els.ciLanTier = document.getElementById('ciLanTier');
     els.ciMarksman = document.getElementById('ciMarksman');
+    els.ciMarksTier = document.getElementById('ciMarksTier');
     els.ciAttackHero = document.getElementById('ciAttackHero');
     els.ciGarrisonHero = document.getElementById('ciGarrisonHero');
     els.ciOffenseLineup = document.getElementById('ciOffenseLineup');
@@ -638,6 +677,13 @@
 
   function bindEvents() {
     els.checkinForm.addEventListener('submit', handleCheckinSubmit);
+    // Changing Default Troop Level conveniently updates all 3 camp tier selectors
+    els.ciTroopTier.addEventListener('change', () => {
+      const val = els.ciTroopTier.value;
+      if (els.ciInfTier) els.ciInfTier.value = val;
+      if (els.ciLanTier) els.ciLanTier.value = val;
+      if (els.ciMarksTier) els.ciMarksTier.value = val;
+    });
     els.loadSampleCheckinsBtn.addEventListener('click', loadSampleCheckins);
 
     els.runOptimizerBtn.addEventListener('click', () => {

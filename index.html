@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=1.5.0" />
+  <link rel="stylesheet" href="styles.css?v=1.6.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +24,7 @@
               <span class="pulse-dot"></span> Local Mode
             </span>
             <span class="dot-sep">•</span>
-            <span id="appVersionBadge" class="version-tag">v1.5.0</span>
+            <span id="appVersionBadge" class="version-tag">v1.6.0</span>
           </div>
         </div>
       </div>
@@ -649,8 +649,8 @@
             <div class="kpi-sub" id="ciKpiBreakdown">Inf 0 · Lan 0 · Marks 0</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Top Tier Readiness</div>
-            <div class="kpi-value" id="ciKpiT11">0 T11</div>
+            <div class="kpi-label">FC / T10+ Readiness</div>
+            <div class="kpi-value" id="ciKpiT11">0 FC · 0 T10+</div>
             <div class="kpi-sub">Prioritized for 1st-4 Hero Buff Slots</div>
           </div>
         </div>
@@ -682,23 +682,34 @@
                 <select id="ciFurnace">
                   <option value="FC8">FC8</option>
                   <option value="FC7">FC7</option>
-                  <option value="FC6" selected>FC6</option>
+                  <option value="FC6">FC6</option>
                   <option value="FC5">FC5</option>
                   <option value="FC4">FC4</option>
-                  <option value="FC1–FC3">FC1–FC3</option>
-                  <option value="F30 or below">F30 or below</option>
+                  <option value="FC3">FC3</option>
+                  <option value="FC2">FC2</option>
+                  <option value="FC1" selected>FC1</option>
+                  <option value="F30">F30</option>
+                  <option value="F29 or below">F29 or below</option>
                 </select>
               </div>
             </div>
 
             <div class="form-grid form-grid-identity">
               <div class="form-field">
-                <label for="ciTroopTier">Main Troop Tier</label>
+                <label for="ciTroopTier">Default Troop Level</label>
                 <select id="ciTroopTier">
                   <option value="T11">T11 (Helios)</option>
+                  <option value="T10 FC5+">T10 FC5+</option>
+                  <option value="T10 FC4">T10 FC4</option>
+                  <option value="T10 FC3">T10 FC3</option>
+                  <option value="T10 FC2">T10 FC2</option>
+                  <option value="T10 FC1">T10 FC1</option>
                   <option value="T10" selected>T10</option>
+                  <option value="T9 FC3">T9 FC3</option>
+                  <option value="T9 FC2">T9 FC2</option>
+                  <option value="T9 FC1">T9 FC1</option>
                   <option value="T9">T9</option>
-                  <option value="T8 or lower">T8 or lower</option>
+                  <option value="T8 or below">T8 or below</option>
                 </select>
               </div>
               <div class="form-field">
@@ -706,15 +717,15 @@
                 <select id="ciGearTier">
                   <option value="Mythic T2+">Mythic T2+ (Red)</option>
                   <option value="Mythic T1">Mythic T1</option>
-                  <option value="Mythic" selected>Mythic (Gold)</option>
-                  <option value="Epic T1+">Epic T1+ (Purple)</option>
-                  <option value="Epic">Epic</option>
-                  <option value="Rare / Below">Rare / Below</option>
+                  <option value="Mythic">Mythic (Gold)</option>
+                  <option value="Epic T1+" selected>Epic T1+ (Purple)</option>
+                  <option value="Epic">Epic (Purple)</option>
+                  <option value="Rare / Below">Rare / Below (Blue/Green)</option>
                 </select>
               </div>
               <div class="form-field">
                 <label for="ciMarchCap">1-March Capacity</label>
-                <input type="text" id="ciMarchCap" placeholder="e.g. 150k" maxlength="16" />
+                <input type="text" id="ciMarchCap" placeholder="e.g. 135k" maxlength="16" />
               </div>
               <div class="form-field">
                 <label for="ciCastleMarch">Castle March (optional)</label>
@@ -722,18 +733,66 @@
               </div>
             </div>
 
-            <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="form-grid form-grid-lineups">
               <div class="form-field">
-                <label for="ciInfantry">Infantry Count</label>
-                <input type="text" id="ciInfantry" placeholder="e.g. 350k" maxlength="16" />
+                <label for="ciInfantry">🛡 Infantry Count &amp; Tier</label>
+                <div class="troop-input-pair">
+                  <input type="text" id="ciInfantry" placeholder="e.g. 250k" maxlength="16" />
+                  <select id="ciInfTier" aria-label="Infantry troop tier">
+                    <option value="T11">T11</option>
+                    <option value="T10 FC5+">T10 FC5+</option>
+                    <option value="T10 FC4">T10 FC4</option>
+                    <option value="T10 FC3">T10 FC3</option>
+                    <option value="T10 FC2">T10 FC2</option>
+                    <option value="T10 FC1">T10 FC1</option>
+                    <option value="T10" selected>T10</option>
+                    <option value="T9 FC3">T9 FC3</option>
+                    <option value="T9 FC2">T9 FC2</option>
+                    <option value="T9 FC1">T9 FC1</option>
+                    <option value="T9">T9</option>
+                    <option value="T8 or below">T8-</option>
+                  </select>
+                </div>
               </div>
               <div class="form-field">
-                <label for="ciLancer">Lancer Count</label>
-                <input type="text" id="ciLancer" placeholder="e.g. 220k" maxlength="16" />
+                <label for="ciLancer">🐎 Lancer Count &amp; Tier</label>
+                <div class="troop-input-pair">
+                  <input type="text" id="ciLancer" placeholder="e.g. 180k" maxlength="16" />
+                  <select id="ciLanTier" aria-label="Lancer troop tier">
+                    <option value="T11">T11</option>
+                    <option value="T10 FC5+">T10 FC5+</option>
+                    <option value="T10 FC4">T10 FC4</option>
+                    <option value="T10 FC3">T10 FC3</option>
+                    <option value="T10 FC2">T10 FC2</option>
+                    <option value="T10 FC1">T10 FC1</option>
+                    <option value="T10" selected>T10</option>
+                    <option value="T9 FC3">T9 FC3</option>
+                    <option value="T9 FC2">T9 FC2</option>
+                    <option value="T9 FC1">T9 FC1</option>
+                    <option value="T9">T9</option>
+                    <option value="T8 or below">T8-</option>
+                  </select>
+                </div>
               </div>
               <div class="form-field">
-                <label for="ciMarksman">Marksman Count</label>
-                <input type="text" id="ciMarksman" placeholder="e.g. 380k" maxlength="16" />
+                <label for="ciMarksman">🏹 Marksman Count &amp; Tier</label>
+                <div class="troop-input-pair">
+                  <input type="text" id="ciMarksman" placeholder="e.g. 260k" maxlength="16" />
+                  <select id="ciMarksTier" aria-label="Marksman troop tier">
+                    <option value="T11">T11</option>
+                    <option value="T10 FC5+">T10 FC5+</option>
+                    <option value="T10 FC4">T10 FC4</option>
+                    <option value="T10 FC3">T10 FC3</option>
+                    <option value="T10 FC2">T10 FC2</option>
+                    <option value="T10 FC1">T10 FC1</option>
+                    <option value="T10" selected>T10</option>
+                    <option value="T9 FC3">T9 FC3</option>
+                    <option value="T9 FC2">T9 FC2</option>
+                    <option value="T9 FC1">T9 FC1</option>
+                    <option value="T9">T9</option>
+                    <option value="T8 or below">T8-</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1135,17 +1194,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=1.5.0"></script>
+  <script defer src="js/firebase-config.js?v=1.6.0"></script>
 
-  <script defer src="js/utils.js?v=1.5.0"></script>
-  <script defer src="js/store.js?v=1.5.0"></script>
-  <script defer src="js/audio.js?v=1.5.0"></script>
-  <script defer src="js/rallySync.js?v=1.5.0"></script>
-  <script defer src="js/battlefield.js?v=1.5.0"></script>
-  <script defer src="js/squadsBuffs.js?v=1.5.0"></script>
-  <script defer src="js/rosterCheckin.js?v=1.5.0"></script>
-  <script defer src="js/enemyIntel.js?v=1.5.0"></script>
-  <script defer src="js/liveRoom.js?v=1.5.0"></script>
-  <script defer src="js/app.js?v=1.5.0"></script>
+  <script defer src="js/utils.js?v=1.6.0"></script>
+  <script defer src="js/store.js?v=1.6.0"></script>
+  <script defer src="js/audio.js?v=1.6.0"></script>
+  <script defer src="js/rallySync.js?v=1.6.0"></script>
+  <script defer src="js/battlefield.js?v=1.6.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.6.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.6.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.6.0"></script>
+  <script defer src="js/liveRoom.js?v=1.6.0"></script>
+  <script defer src="js/app.js?v=1.6.0"></script>
 </body>
 </html>

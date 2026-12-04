@@ -2463,3 +2463,30 @@ body.viewer-mode #leadInSelect {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Per-Troop Count + Tier Pair ---------- */
+.troop-input-pair {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  gap: 6px;
+}
+
+.troop-input-pair input,
+.troop-input-pair select {
+  min-width: 0;
+  width: 100%;
+}
+
+.troop-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+  font-size: 0.76rem;
+}
+
+.troop-stack em {
+  font-style: normal;
+  color: var(--ice-400);
+  font-weight: 600;
+}
