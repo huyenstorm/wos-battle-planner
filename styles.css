@@ -198,26 +198,26 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Navigation Tabs ---------- */
+/* ---------- Navigation Tabs (Responsive Wrap — No Horizontal Scroll) ---------- */
 .main-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
   margin-bottom: 18px;
-  scrollbar-width: thin;
 }
 
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 15px;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 7px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -2398,4 +2398,24 @@ body.viewer-mode #leadInSelect {
   font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* ---------- Post-Battle Reset Card & Compact Mobile Nav ---------- */
+.reset-danger-card {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: linear-gradient(150deg, rgba(239, 68, 68, 0.08), rgba(16, 27, 49, 0.92));
+}
+
+@media (max-width: 560px) {
+  .main-nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .nav-tab {
+    padding: 9px 8px;
+    font-size: 0.82rem;
+  }
+  .nav-tab:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
 }

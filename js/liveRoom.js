@@ -577,6 +577,8 @@
     els.copySnapshotBtn = document.getElementById('copySnapshotLinkBtn');
     els.exportJsonBtn = document.getElementById('exportPlanJsonBtn');
     els.importJsonInput = document.getElementById('importPlanJsonInput');
+    els.resetBattleOnlyBtn = document.getElementById('resetBattleOnlyBtn');
+    els.resetEverythingBtn = document.getElementById('resetEverythingBtn');
   }
 
   function bindEvents() {
@@ -615,6 +617,32 @@
     els.exportJsonBtn.addEventListener('click', downloadJsonBackup);
     els.importJsonInput.addEventListener('change', handleJsonImport);
 
+    if (els.resetBattleOnlyBtn) {
+      els.resetBattleOnlyBtn.addEventListener('click', () => {
+        if (!global.confirm('Clear live battle data (countdowns, Castle/Turrets, occupancy, buffs & enemy intel)? Your Captains and Check-Ins will be kept.')) {
+          return;
+        }
+        store.resetBattleOnly();
+        WOS.ui.showToast('Cleared battle timers, map & enemy intel (Captains & Check-Ins kept)');
+      });
+    }
+
+    if (els.resetEverythingBtn) {
+      els.resetEverythingBtn.addEventListener('click', () => {
+        if (!global.confirm('FULL WIPE: Clear ALL captains, squads, check-ins, battle timers, and enemy intel?')) {
+          return;
+        }
+        if (!global.confirm('Are you sure? This will reset the entire planner to empty (consider downloading a JSON backup first).')) {
+          return;
+        }
+        store.resetAllData();
+        if (session.connected && session.role === 'commander' && checkinsRef) {
+          checkinsRef.remove().catch(() => {});
+        }
+        WOS.ui.showToast('Full reset complete — ready for next SvS!');
+      });
+    }
+
     // Push local edits to Firebase whenever Commander modifies state
     store.subscribe((state, source) => {
       if (source === 'local' && session.connected && session.role === 'commander') {
@@ -629,6 +657,9 @@
 
     const savedDb = getSavedDbUrl();
     if (savedDb) els.dbUrlInput.value = savedDb;
+    if (els.roomCodeInput && !els.roomCodeInput.value) {
+      els.roomCodeInput.value = normalizeRoomCode(global.WOS_DEFAULT_ROOM || '') || 'SVS-MAIN';
+    }
 
     bindEvents();
     applyRoleToDom();

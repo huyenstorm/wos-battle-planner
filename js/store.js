@@ -226,6 +226,37 @@
     });
   }
 
+  /**
+   * Clears live battle timers, Castle/Turret ownership, active rally run, buffs, and Enemy Intel,
+   * while preserving the alliance's Rally Captains & Member Check-Ins for next SvS.
+   */
+  function resetBattleOnly() {
+    const def = createDefaultState();
+    update((s) => {
+      s.rallySync = def.rallySync;
+      s.battlefield = def.battlefield;
+      s.buffs = [];
+      s.enemyIntel = [];
+    });
+  }
+
+  /**
+   * Full wipe back to a brand-new blank state across all tabs.
+   */
+  function resetAllData() {
+    const def = createDefaultState();
+    update((s) => {
+      s.meta = def.meta;
+      s.captains = [];
+      s.rallySync = def.rallySync;
+      s.battlefield = def.battlefield;
+      s.squads = [];
+      s.buffs = [];
+      s.checkins = [];
+      s.enemyIntel = [];
+    });
+  }
+
   WOS.store = {
     getState,
     update,
@@ -236,6 +267,8 @@
     upsertCaptain,
     deleteCaptain,
     clearCaptains,
-    loadSampleCaptains
+    loadSampleCaptains,
+    resetBattleOnly,
+    resetAllData
   };
 })(window);

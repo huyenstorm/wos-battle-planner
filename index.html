@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=1.1.0" />
+  <link rel="stylesheet" href="styles.css?v=1.2.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +24,7 @@
               <span class="pulse-dot"></span> Local Mode
             </span>
             <span class="dot-sep">•</span>
-            <span id="appVersionBadge" class="version-tag">v1.1.0</span>
+            <span id="appVersionBadge" class="version-tag">v1.2.0</span>
           </div>
         </div>
       </div>
@@ -58,11 +58,11 @@
       <button type="button" class="btn btn-secondary btn-sm" id="viewerUnlockBtn">🔓 Unlock Commander (PIN)</button>
     </div>
 
-    <!-- Primary Navigation Tabs -->
+    <!-- Primary Navigation Tabs (Zero Horizontal Scrolling) -->
     <nav class="main-nav" aria-label="Battle Planner Sections">
       <button class="nav-tab active" data-tab="captains" type="button">
         <span class="tab-icon">⚔</span>
-        <span>Captains &amp; Marches</span>
+        <span>Captains</span>
         <span class="tab-badge" id="captainCountBadge">0</span>
       </button>
       <button class="nav-tab" data-tab="rally-sync" type="button">
@@ -71,15 +71,15 @@
       </button>
       <button class="nav-tab" data-tab="battlefield" type="button">
         <span class="tab-icon">🏰</span>
-        <span>Castle &amp; Turrets</span>
+        <span>Battlefield</span>
       </button>
       <button class="nav-tab" data-tab="squads" type="button">
         <span class="tab-icon">🛡</span>
-        <span>Squads &amp; Buffs</span>
+        <span>Squads</span>
       </button>
       <button class="nav-tab" data-tab="checkin" type="button">
         <span class="tab-icon">📋</span>
-        <span>Pre-Battle Check-In</span>
+        <span>Check-In</span>
         <span class="tab-badge" id="checkinCountBadge">0</span>
       </button>
       <button class="nav-tab" data-tab="enemy-intel" type="button">
@@ -89,7 +89,7 @@
       </button>
       <button class="nav-tab" data-tab="live-room" type="button">
         <span class="tab-icon">📡</span>
-        <span>Live Room &amp; Share</span>
+        <span>Live Room</span>
       </button>
     </nav>
 
@@ -1080,6 +1080,20 @@
             </label>
           </div>
         </div>
+
+        <!-- Post-Battle Reset / Cleanup -->
+        <div class="card reset-danger-card commander-only">
+          <div class="card-header">
+            <h3>🧹 Post-Battle Cleanup &amp; Reset</h3>
+          </div>
+          <p class="section-desc" style="margin-bottom: 14px;">
+            Ready to clear everything out after SvS ends? Download a JSON backup above if you want to archive this battle first, then choose a partial or full reset.
+          </p>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="resetBattleOnlyBtn" type="button">🧹 Clear Battle Data (Keep Captains &amp; Check-Ins)</button>
+            <button class="btn btn-danger-ghost" id="resetEverythingBtn" type="button">⚠ Reset Everything (Full Wipe)</button>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -1090,17 +1104,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=1.1.0"></script>
+  <script defer src="js/firebase-config.js?v=1.2.0"></script>
 
-  <script defer src="js/utils.js?v=1.1.0"></script>
-  <script defer src="js/store.js?v=1.1.0"></script>
-  <script defer src="js/audio.js?v=1.1.0"></script>
-  <script defer src="js/rallySync.js?v=1.1.0"></script>
-  <script defer src="js/battlefield.js?v=1.1.0"></script>
-  <script defer src="js/squadsBuffs.js?v=1.1.0"></script>
-  <script defer src="js/rosterCheckin.js?v=1.1.0"></script>
-  <script defer src="js/enemyIntel.js?v=1.1.0"></script>
-  <script defer src="js/liveRoom.js?v=1.1.0"></script>
-  <script defer src="js/app.js?v=1.1.0"></script>
+  <script defer src="js/utils.js?v=1.2.0"></script>
+  <script defer src="js/store.js?v=1.2.0"></script>
+  <script defer src="js/audio.js?v=1.2.0"></script>
+  <script defer src="js/rallySync.js?v=1.2.0"></script>
+  <script defer src="js/battlefield.js?v=1.2.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.2.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.2.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.2.0"></script>
+  <script defer src="js/liveRoom.js?v=1.2.0"></script>
+  <script defer src="js/app.js?v=1.2.0"></script>
 </body>
 </html>
