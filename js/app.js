@@ -4,6 +4,7 @@
 (function (global) {
   const WOS = (global.WOS = global.WOS || {});
   const { utils, store } = WOS;
+  const APP_VERSION = '1.1.0';
 
   // Cached DOM references
   const els = {};
@@ -64,8 +65,53 @@
     els.captainsTableBody = document.getElementById('captainsTableBody');
     els.captainsMobileList = document.getElementById('captainsMobileList');
 
-    // Toast
+    // Toast & Update Banner
     els.toast = document.getElementById('toast');
+    els.updateBanner = document.getElementById('updateBanner');
+    els.updateBannerText = document.getElementById('updateBannerText');
+    els.reloadForUpdateBtn = document.getElementById('reloadForUpdateBtn');
+    els.appVersionBadge = document.getElementById('appVersionBadge');
+  }
+
+  /* ---------- Automatic New-Version Check (Prevents Stale Cache) ---------- */
+  function checkForAppUpdate() {
+    if (global.location.protocol !== 'http:' && global.location.protocol !== 'https:') return;
+    fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.version && data.version !== APP_VERSION) {
+          if (els.updateBanner && els.updateBannerText) {
+            els.updateBannerText.textContent = `New version available (v${data.version}) — tap Reload to get the latest updates.`;
+            els.updateBanner.classList.remove('hidden');
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
+  function startUpdateWatcher() {
+    if (els.appVersionBadge) els.appVersionBadge.textContent = `v${APP_VERSION}`;
+    if (els.reloadForUpdateBtn) {
+      els.reloadForUpdateBtn.addEventListener('click', () => {
+        const url = new URL(global.location.href);
+        url.searchParams.set('_refresh', String(Date.now()));
+        global.location.replace(url.toString());
+      });
+    }
+    // Clean temporary _refresh param from address bar after reload
+    const currentUrl = new URL(global.location.href);
+    if (currentUrl.searchParams.has('_refresh') && global.history && global.history.replaceState) {
+      currentUrl.searchParams.delete('_refresh');
+      global.history.replaceState(null, '', currentUrl.toString());
+    }
+
+    if (global.location.protocol === 'http:' || global.location.protocol === 'https:') {
+      setTimeout(checkForAppUpdate, 4000);
+      setInterval(checkForAppUpdate, 180000); // Every 3 minutes
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForAppUpdate();
+      });
+    }
   }
 
   /* ---------- Toast Notifications ---------- */
@@ -474,6 +520,7 @@
     cacheDom();
     bindEvents();
     startClock();
+    startUpdateWatcher();
     if (WOS.rallySync && WOS.rallySync.init) {
       WOS.rallySync.init();
     }

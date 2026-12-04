@@ -2376,3 +2376,26 @@ body.viewer-mode #leadInSelect {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* ---------- Version Tag & Auto-Update Banner ---------- */
+.version-tag {
+  font-size: 0.72rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-muted);
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--amber-glow);
+  border: 1px solid var(--amber-400);
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}

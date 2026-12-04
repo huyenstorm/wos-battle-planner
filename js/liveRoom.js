@@ -420,11 +420,18 @@
 
   function buildLiveRoomUrl() {
     const base = `${global.location.origin}${global.location.pathname}`;
+    const defaultCfg = normalizeDbUrl(global.WOS_FIREBASE_URL || '');
+    const defaultRoom = normalizeRoomCode(global.WOS_DEFAULT_ROOM || '');
+    const usingDefaultDb = Boolean(defaultCfg && defaultCfg === session.dbUrl);
+    const usingDefaultRoom = Boolean(defaultRoom && defaultRoom === session.roomCode);
+
+    if (usingDefaultDb && usingDefaultRoom) {
+      return base;
+    }
+
     const params = new URLSearchParams();
     params.set('room', session.roomCode);
-    // Only include &db= if not hardcoded in firebase-config.js
-    const defaultCfg = normalizeDbUrl(global.WOS_FIREBASE_URL || '');
-    if (!defaultCfg || defaultCfg !== session.dbUrl) {
+    if (!usingDefaultDb) {
       params.set('db', session.dbUrl);
     }
     return `${base}?${params.toString()}`;
@@ -498,15 +505,15 @@
       }
     }
 
-    // 2. Check Live Room Params (?room=STATE412&db=...)
+    // 2. Check Live Room Params (?room=STATE412&db=...) or configured WOS_DEFAULT_ROOM
     const params = new URLSearchParams(global.location.search);
-    const roomParam = normalizeRoomCode(params.get('room'));
+    const roomParam = normalizeRoomCode(params.get('room')) || normalizeRoomCode(global.WOS_DEFAULT_ROOM || '');
     const dbParam = normalizeDbUrl(params.get('db')) || getSavedDbUrl();
 
     if (roomParam && dbParam) {
       if (els.dbUrlInput) els.dbUrlInput.value = dbParam;
       if (els.roomCodeInput) els.roomCodeInput.value = roomParam;
-      // Default to Read-Only Viewer Mode when clicking a shared alliance link!
+      // Default to Read-Only Viewer Mode when opening a shared alliance link!
       connectToRoom({ dbUrl: dbParam, roomCode: roomParam, pin: '', mode: 'viewer' });
     }
   }

@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=1.1.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -17,9 +20,11 @@
           <div class="brand-subtitle">
             <span id="battleTitleDisplay">SvS Sunfire Castle</span>
             <span class="dot-sep">•</span>
-            <span id="roomStatusBadge" class="status-pill status-local" title="Live Shared Rooms coming in Step 5">
+            <span id="roomStatusBadge" class="status-pill status-local" title="Connect in Live Room & Share tab">
               <span class="pulse-dot"></span> Local Mode
             </span>
+            <span class="dot-sep">•</span>
+            <span id="appVersionBadge" class="version-tag">v1.1.0</span>
           </div>
         </div>
       </div>
@@ -34,6 +39,15 @@
         </div>
       </div>
     </header>
+
+    <!-- New Version Available Banner -->
+    <div id="updateBanner" class="update-banner hidden">
+      <div class="viewer-banner-msg">
+        <span>🔄</span>
+        <span id="updateBannerText">A newer version of WOS Battle Planner is live!</span>
+      </div>
+      <button type="button" class="btn btn-amber btn-sm" id="reloadForUpdateBtn">Reload Now</button>
+    </div>
 
     <!-- Viewer Mode Lock Banner (Visible only in Live Viewer Mode) -->
     <div id="viewerModeBanner" class="viewer-banner hidden">
@@ -1076,17 +1090,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js"></script>
+  <script defer src="js/firebase-config.js?v=1.1.0"></script>
 
-  <script defer src="js/utils.js"></script>
-  <script defer src="js/store.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/rallySync.js"></script>
-  <script defer src="js/battlefield.js"></script>
-  <script defer src="js/squadsBuffs.js"></script>
-  <script defer src="js/rosterCheckin.js"></script>
-  <script defer src="js/enemyIntel.js"></script>
-  <script defer src="js/liveRoom.js"></script>
-  <script defer src="js/app.js"></script>
+  <script defer src="js/utils.js?v=1.1.0"></script>
+  <script defer src="js/store.js?v=1.1.0"></script>
+  <script defer src="js/audio.js?v=1.1.0"></script>
+  <script defer src="js/rallySync.js?v=1.1.0"></script>
+  <script defer src="js/battlefield.js?v=1.1.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.1.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.1.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.1.0"></script>
+  <script defer src="js/liveRoom.js?v=1.1.0"></script>
+  <script defer src="js/app.js?v=1.1.0"></script>
 </body>
 </html>
