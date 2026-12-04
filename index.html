@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WOS Battle Planner — SvS Command Center</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Tactical Command Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-emblem" aria-hidden="true">❄</div>
+        <div>
+          <h1 class="brand-title">WOS Battle Planner</h1>
+          <div class="brand-subtitle">
+            <span id="battleTitleDisplay">SvS Sunfire Castle</span>
+            <span class="dot-sep">•</span>
+            <span id="roomStatusBadge" class="status-pill status-local" title="Live Shared Rooms coming in Step 5">
+              <span class="pulse-dot"></span> Local Mode
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-clock" aria-label="In-game UTC Clock">
+        <div class="clock-label">IN-GAME TIME (UTC)</div>
+        <div class="clock-time" id="utcClock">--:--:--</div>
+        <div class="clock-sub">
+          <span id="utcDate">----</span>
+          <span class="dot-sep">•</span>
+          <span id="localClock">Local --:--</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Viewer Mode Lock Banner (Visible only in Live Viewer Mode) -->
+    <div id="viewerModeBanner" class="viewer-banner hidden">
+      <div class="viewer-banner-msg">
+        <span>👁</span>
+        <span id="viewerBannerText">Live Viewer Mode — Read-Only</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="viewerUnlockBtn">🔓 Unlock Commander (PIN)</button>
+    </div>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="main-nav" aria-label="Battle Planner Sections">
+      <button class="nav-tab active" data-tab="captains" type="button">
+        <span class="tab-icon">⚔</span>
+        <span>Captains &amp; Marches</span>
+        <span class="tab-badge" id="captainCountBadge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="rally-sync" type="button">
+        <span class="tab-icon">⏱</span>
+        <span>Rally Sync</span>
+      </button>
+      <button class="nav-tab" data-tab="battlefield" type="button">
+        <span class="tab-icon">🏰</span>
+        <span>Castle &amp; Turrets</span>
+      </button>
+      <button class="nav-tab" data-tab="squads" type="button">
+        <span class="tab-icon">🛡</span>
+        <span>Squads &amp; Buffs</span>
+      </button>
+      <button class="nav-tab" data-tab="checkin" type="button">
+        <span class="tab-icon">📋</span>
+        <span>Pre-Battle Check-In</span>
+        <span class="tab-badge" id="checkinCountBadge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="enemy-intel" type="button">
+        <span class="tab-icon">🎯</span>
+        <span>Enemy Intel</span>
+        <span class="tab-badge" id="intelCountBadge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="live-room" type="button">
+        <span class="tab-icon">📡</span>
+        <span>Live Room &amp; Share</span>
+      </button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- ==================== STEP 1: CAPTAINS & MARCH MATRIX ==================== -->
+      <section class="tab-panel active" id="panel-captains">
+        <!-- Quick Battle Header Strip -->
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Rally Captains &amp; March Matrix</h2>
+            <p class="section-desc">
+              Enter each captain's march time to <strong>Sunfire Castle</strong> and the <strong>4 Turrets</strong> (accepts seconds like <code>42</code> or <code>1:05</code>). Everything saves automatically.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="loadSampleBtn" type="button">Load Sample Roster</button>
+            <button class="btn btn-primary" id="openAddCaptainBtn" type="button">+ Add Captain</button>
+          </div>
+        </div>
+
+        <!-- Summary KPI Strip -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Captains</div>
+            <div class="kpi-value" id="kpiTotalCaptains">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Fastest to Castle</div>
+            <div class="kpi-value accent-ice" id="kpiFastestCastle">—</div>
+            <div class="kpi-sub" id="kpiFastestCastleName">Add captains below</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Slowest to Castle</div>
+            <div class="kpi-value accent-amber" id="kpiSlowestCastle">—</div>
+            <div class="kpi-sub" id="kpiSlowestCastleName">Sets sync anchor</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Max Castle Spread</div>
+            <div class="kpi-value" id="kpiCastleSpread">—</div>
+            <div class="kpi-sub">Delay window for double rallies</div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Captain Form Card -->
+        <div class="card form-card hidden" id="captainFormCard">
+          <div class="card-header">
+            <h3 id="captainFormTitle">Add Rally Captain</h3>
+            <button class="icon-btn" id="closeCaptainFormBtn" type="button" aria-label="Close form">✕</button>
+          </div>
+
+          <form id="captainForm" novalidate>
+            <input type="hidden" id="captainId" />
+
+            <div class="form-grid form-grid-identity">
+              <div class="form-field">
+                <label for="captainName">Captain Name <span class="req">*</span></label>
+                <input type="text" id="captainName" placeholder="e.g. FrostWhale" required maxlength="40" />
+              </div>
+              <div class="form-field">
+                <label for="captainAlliance">Alliance Tag</label>
+                <input type="text" id="captainAlliance" placeholder="e.g. [ICE]" maxlength="10" />
+              </div>
+              <div class="form-field">
+                <label for="captainRole">Primary Role</label>
+                <select id="captainRole">
+                  <option value="both">Flex (Attack &amp; Garrison)</option>
+                  <option value="attack">Attack Rally Lead</option>
+                  <option value="garrison">Garrison Lead</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="captainPower">Power / FC Level</label>
+                <input type="text" id="captainPower" placeholder="e.g. 240M · FC8" maxlength="24" />
+              </div>
+            </div>
+
+            <div class="march-inputs-block">
+              <div class="march-inputs-header">
+                <span class="march-inputs-title">March Times to Targets</span>
+                <span class="march-inputs-hint">Enter seconds (e.g. <code>42</code>) or mm:ss (e.g. <code>1:12</code>). Leave blank if unknown.</span>
+              </div>
+              <div class="form-grid form-grid-marches">
+                <div class="form-field march-field-castle">
+                  <label for="marchCastle">🏰 Sunfire Castle</label>
+                  <input type="text" id="marchCastle" placeholder="0:42" inputmode="text" />
+                </div>
+                <div class="form-field">
+                  <label for="marchNorth">⬆ North Turret</label>
+                  <input type="text" id="marchNorth" placeholder="0:38" inputmode="text" />
+                </div>
+                <div class="form-field">
+                  <label for="marchSouth">⬇ South Turret</label>
+                  <input type="text" id="marchSouth" placeholder="0:51" inputmode="text" />
+                </div>
+                <div class="form-field">
+                  <label for="marchEast">➡ East Turret</label>
+                  <input type="text" id="marchEast" placeholder="0:45" inputmode="text" />
+                </div>
+                <div class="form-field">
+                  <label for="marchWest">⬅ West Turret</label>
+                  <input type="text" id="marchWest" placeholder="0:34" inputmode="text" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="captainNotes">Notes (Optional)</label>
+              <input type="text" id="captainNotes" placeholder="e.g. Strongest Marksman gear, pet buffs ready at 12:00 UTC" maxlength="120" />
+            </div>
+
+            <div class="form-error hidden" id="captainFormError"></div>
+
+            <div class="form-actions">
+              <button class="btn btn-ghost" id="cancelCaptainFormBtn" type="button">Cancel</button>
+              <button class="btn btn-primary" type="submit" id="saveCaptainBtn">Save Captain</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filter & Sort Toolbar -->
+        <div class="toolbar-row">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="captainSearch" placeholder="Search captain, alliance, or notes..." />
+          </div>
+          <div class="toolbar-controls">
+            <select id="captainRoleFilter" aria-label="Filter by role">
+              <option value="all">All Roles</option>
+              <option value="attack">Attack Leads</option>
+              <option value="garrison">Garrison Leads</option>
+              <option value="both">Flex Leads</option>
+            </select>
+            <select id="captainSortBy" aria-label="Sort captains">
+              <option value="castle-asc">Sort: Castle March (Fastest)</option>
+              <option value="castle-desc">Sort: Castle March (Slowest)</option>
+              <option value="name-asc">Sort: Name (A–Z)</option>
+            </select>
+            <button class="btn btn-danger-ghost" id="clearCaptainsBtn" type="button">Clear All</button>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state hidden" id="captainsEmptyState">
+          <div class="empty-icon">⚔</div>
+          <h3>No Rally Captains Added Yet</h3>
+          <p>Add your alliance's whales and rally leads along with their march times to Sunfire Castle and the 4 Turrets to prepare for synchronized rallies.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="emptyAddCaptainBtn" type="button">+ Add First Captain</button>
+            <button class="btn btn-secondary" id="emptyLoadSampleBtn" type="button">Try Sample Roster</button>
+          </div>
+        </div>
+
+        <!-- Desktop Matrix Table -->
+        <div class="table-wrap hidden" id="captainsTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Captain</th>
+                <th>Role</th>
+                <th class="col-num col-castle">🏰 Castle</th>
+                <th class="col-num">⬆ North</th>
+                <th class="col-num">⬇ South</th>
+                <th class="col-num">➡ East</th>
+                <th class="col-num">⬅ West</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="captainsTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div class="mobile-cards hidden" id="captainsMobileList"></div>
+      </section>
+
+      <!-- ==================== STEP 2: MULTI-RALLY SYNC & COUNTDOWN ==================== -->
+      <section class="tab-panel" id="panel-rally-sync">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Multi-Rally Sync &amp; Live Countdown</h2>
+            <p class="section-desc">
+              Coordinate 2–4+ simultaneous or staggered rallies (e.g. <code>0s</code> knockout + <code>+1s</code> capture). Works live across devices once Live Room sync is enabled.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="copyAllianceCalloutBtn" type="button">📋 Copy Alliance Chat</button>
+            <button class="btn btn-secondary btn-sm" id="copyDiscordCalloutBtn" type="button">💬 Copy Discord</button>
+          </div>
+        </div>
+
+        <!-- LIVE COUNTDOWN STAGE (Hero Banner + Per-Captain Live Tracks) -->
+        <div id="syncCountdownStage" class="countdown-stage hidden">
+          <div id="heroCountdownBanner" class="hero-countdown-banner hero-state-waiting">
+            <div class="hero-left">
+              <div class="hero-eyebrow" id="heroEyebrow">NEXT LAUNCH</div>
+              <div class="hero-headline" id="heroHeadline">—</div>
+              <div class="hero-sub" id="heroSub">—</div>
+            </div>
+            <div class="hero-right">
+              <div class="hero-timer" id="heroTimer">00:00</div>
+              <button class="btn btn-danger-ghost btn-sm" id="stopSyncRunBtn" type="button">⏹ Reset Timer</button>
+            </div>
+          </div>
+
+          <div class="live-track-list" id="liveTrackList"></div>
+        </div>
+
+        <!-- IDLE LAUNCH BAR (Shown when no run is currently live) -->
+        <div id="syncCountdownIdle" class="card launch-bar-card">
+          <div class="launch-bar-main">
+            <div>
+              <div class="launch-bar-title">Ready to Launch Synced Wave</div>
+              <div class="launch-bar-sub">
+                Hit <strong>1st Captain GO</strong> the instant Captain #1 calls their rally in-game, or use a prep countdown for everyone on voice/shared room.
+              </div>
+            </div>
+            <div class="launch-bar-buttons">
+              <button class="btn btn-amber" id="startImmediateSyncBtn" type="button" disabled>🚀 1st Captain GO (0s)</button>
+              <button class="btn btn-primary" id="startLeadInSyncBtn" type="button" disabled>⏱ Start (10s Prep)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIGURATION & TARGET BAR -->
+        <div class="card sync-config-card">
+          <div class="sync-config-top">
+            <div class="config-group">
+              <div class="config-label">Target Building</div>
+              <div class="target-pills" id="syncTargetPills"></div>
+            </div>
+
+            <div class="config-group config-inline-controls">
+              <div class="form-field">
+                <label for="rallyDurationSelect">Rally Timer</label>
+                <select id="rallyDurationSelect">
+                  <option value="300">5 min (Standard SvS)</option>
+                  <option value="600">10 min</option>
+                  <option value="0">0 min (March-Only)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="leadInSelect">Prep Countdown</label>
+                <select id="leadInSelect">
+                  <option value="5">5 sec</option>
+                  <option value="10">10 sec</option>
+                  <option value="15">15 sec</option>
+                  <option value="30">30 sec</option>
+                </select>
+              </div>
+              <div class="audio-controls">
+                <label class="toggle-chip">
+                  <input type="checkbox" id="syncSoundToggle" checked />
+                  <span>🔔 3-2-1 Beeps</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="syncVoiceToggle" />
+                  <span>🗣 Voice Callouts</span>
+                </label>
+                <button class="btn btn-ghost btn-sm" id="testSoundBtn" type="button">Test</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Exact UTC / Counter-Rally Row -->
+          <details class="advanced-timing-details">
+            <summary>Advanced: Schedule Exact UTC Time or Counter-Rally Timer</summary>
+            <div class="advanced-timing-grid">
+              <div class="adv-box">
+                <label for="utcScheduleInput">Schedule 1st Launch at UTC (<code>HH:MM:SS</code>)</label>
+                <div class="adv-row">
+                  <input type="text" id="utcScheduleInput" placeholder="e.g. 12:15:00" />
+                  <button class="btn btn-secondary btn-sm" id="startUtcScheduleBtn" type="button">Lock UTC Launch</button>
+                </div>
+              </div>
+              <div class="adv-box">
+                <label for="counterRallyInput">Counter-Rally — Enemy hits in (<code>mm:ss</code>)</label>
+                <div class="adv-row">
+                  <input type="text" id="counterRallyInput" placeholder="e.g. 6:30" />
+                  <select id="counterLagSelect" aria-label="Land after enemy hit">
+                    <option value="0">Hit same sec (+0s)</option>
+                    <option value="1" selected>Land +1s after</option>
+                    <option value="2">Land +2s after</option>
+                  </select>
+                  <button class="btn btn-secondary btn-sm" id="startCounterRallyBtn" type="button">Lock Counter</button>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- CAPTAIN WAVE BUILDER -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>1. Select Captains for This Wave <span class="tab-badge" id="syncSelectedCount">0 selected</span></h3>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-secondary btn-sm" id="syncAddAllBtn" type="button">+ Add All Ready</button>
+              <button class="btn btn-ghost btn-sm" id="syncClearWaveBtn" type="button">Clear Wave</button>
+            </div>
+          </div>
+
+          <div class="picker-grid" id="syncCaptainPicker"></div>
+
+          <div class="wave-entries-list" id="syncWaveEntries"></div>
+        </div>
+
+        <!-- LAUNCH ORDER PREVIEW TABLE -->
+        <div class="card hidden" id="syncSchedulePreviewWrap">
+          <div class="card-header">
+            <h3>2. Calculated Launch Order</h3>
+            <span class="march-inputs-hint">Slowest effective marcher launches first at <code>+0s</code></span>
+          </div>
+          <div class="table-wrap" style="border:none; box-shadow:none; background:transparent;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Captain</th>
+                  <th class="col-num">March</th>
+                  <th class="col-num">Hit Arrival</th>
+                  <th class="col-num">Launch Delay</th>
+                  <th class="col-num">Total (Prep + March)</th>
+                </tr>
+              </thead>
+              <tbody id="syncSchedulePreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 3: CASTLE & TURRET CONTROL ==================== -->
+      <section class="tab-panel" id="panel-battlefield">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Castle &amp; Turret Control + 3-Hour Occupancy</h2>
+            <p class="section-desc">
+              Flip Sunfire Castle ownership below to automatically run the live <strong>3-hour cumulative hold timer</strong>. Track all 4 Turrets and active Garrison Leads in real time.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="bfCopySitrepBtn" type="button">📋 Copy Battlefield Sitrep</button>
+          </div>
+        </div>
+
+        <!-- 3-Hour Occupancy Tracker + 6-Hour Battle Clock -->
+        <div class="bf-top-grid">
+          <div class="card occupancy-card">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <div>
+                <h3>🏆 3-Hour Castle Hold Progress</h3>
+                <div id="bfOccupancyStatus" class="occ-status-pill">PAUSED · Tied</div>
+              </div>
+              <div class="row-actions commander-only">
+                <button class="btn btn-secondary btn-sm" id="bfPauseOccupancyBtn" type="button">▶ Resume Timer</button>
+                <button class="btn btn-danger-ghost btn-sm" id="bfResetOccupancyBtn" type="button">Reset</button>
+              </div>
+            </div>
+
+            <div class="occ-bars">
+              <div class="occ-side occ-ours">
+                <div class="occ-side-top">
+                  <span class="occ-label" id="bfOurHoldLabel">Our State</span>
+                  <span class="occ-time" id="bfOurHoldTimer">00:00:00</span>
+                </div>
+                <div class="occ-bar-bg">
+                  <div class="occ-bar-fill occ-fill-ours" id="bfOurHoldBar" style="width: 0%"></div>
+                </div>
+                <div class="occ-sub" id="bfOurHoldRem">03:00:00 to win</div>
+              </div>
+
+              <div class="occ-side occ-enemy">
+                <div class="occ-side-top">
+                  <span class="occ-label" id="bfEnemyHoldLabel">Enemy State</span>
+                  <span class="occ-time" id="bfEnemyHoldTimer">00:00:00</span>
+                </div>
+                <div class="occ-bar-bg">
+                  <div class="occ-bar-fill occ-fill-enemy" id="bfEnemyHoldBar" style="width: 0%"></div>
+                </div>
+                <div class="occ-sub" id="bfEnemyHoldRem">03:00:00 to win</div>
+              </div>
+            </div>
+
+            <details class="advanced-timing-details commander-only">
+              <summary>Edit State Names or Sync Exact In-Game Hold Times</summary>
+              <div class="bf-adjust-grid">
+                <div class="form-field">
+                  <label for="bfOurStateInput">Our State Label</label>
+                  <input type="text" id="bfOurStateInput" value="Our State" maxlength="24" />
+                </div>
+                <div class="form-field">
+                  <label for="bfEnemyStateInput">Enemy State Label</label>
+                  <input type="text" id="bfEnemyStateInput" value="Enemy State" maxlength="24" />
+                </div>
+                <div class="form-field">
+                  <label for="bfManualOurTime">Set Our Time (HH:MM:SS)</label>
+                  <input type="text" id="bfManualOurTime" placeholder="01:12:30" />
+                </div>
+                <div class="form-field">
+                  <label for="bfManualEnemyTime">Set Enemy Time (HH:MM:SS)</label>
+                  <input type="text" id="bfManualEnemyTime" placeholder="00:45:10" />
+                </div>
+              </div>
+              <div class="form-actions" style="margin-top: 10px;">
+                <button class="btn btn-secondary btn-sm" id="bfApplyManualBtn" type="button">Apply Hold Times</button>
+              </div>
+            </details>
+          </div>
+
+          <div class="card battle-clock-card">
+            <div class="kpi-label">6-Hour SvS Battle Window</div>
+            <div class="bf-clock-val" id="bfBattleClockValue">Not Started</div>
+            <div class="kpi-sub" id="bfBattleClockSub">6h SvS window (typically 12:00–18:00 UTC)</div>
+            <div class="bf-clock-actions commander-only">
+              <button class="btn btn-primary btn-sm" id="bfStartBattleNowBtn" type="button">Start 6h Now</button>
+              <button class="btn btn-secondary btn-sm" id="bfSetBattle12UtcBtn" type="button">Anchor 12:00 UTC</button>
+              <button class="btn btn-ghost btn-sm" id="bfClearBattleClockBtn" type="button">Clear</button>
+            </div>
+            <div class="turret-summary-pill" id="bfTurretSummary">Turrets: 0/4 · 0/4</div>
+          </div>
+        </div>
+
+        <!-- Sunfire Diamond Map (Castle + 4 Turrets) -->
+        <div class="bf-map-grid" id="bfMapGrid"></div>
+      </section>
+
+      <!-- ==================== STEP 4: SQUADS, HEROES & BUFF TIMERS ==================== -->
+      <section class="tab-panel" id="panel-squads">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Squads, Joiner Hero Rules &amp; Buff Timers</h2>
+            <p class="section-desc">
+              Assign joiners to specific rally leads or garrison teams so everyone uses the right <strong>1st-slot lead hero</strong> and troop ratio.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="copySquadsBtn" type="button">📋 Copy Squads</button>
+            <button class="btn btn-secondary btn-sm commander-only" id="loadSampleSquadsBtn" type="button">Load Sample Squads</button>
+            <button class="btn btn-primary btn-sm commander-only" id="openAddSquadBtn" type="button">+ Add Squad</button>
+          </div>
+        </div>
+
+        <!-- WoS Hero Lead & Troop Ratio Cheat Sheet -->
+        <div class="hero-cheatsheet-grid">
+          <div class="cheat-card cheat-attack">
+            <div class="cheat-title">⚔ Attack Rally Joiners (1st Hero Slot · Skill Lv.5)</div>
+            <div class="cheat-heroes"><strong>Jessie</strong> · <strong>Jasser</strong> · <strong>Seo-yoon</strong> · <strong>Jeronimo</strong></div>
+            <div class="cheat-sub">Recommended Ratios (Inf / Lan / Marks): <code>50 / 20 / 30</code> or <code>40 / 20 / 40</code></div>
+          </div>
+          <div class="cheat-card cheat-garrison">
+            <div class="cheat-title">🛡 Castle / Turret Garrison Joiners (1st Hero Slot)</div>
+            <div class="cheat-heroes"><strong>Patrick</strong> · <strong>Sergey</strong> · <strong>Ling Xue</strong> · <strong>Walis Bokan</strong></div>
+            <div class="cheat-sub">Recommended Ratios (Inf / Lan / Marks): <code>60 / 40 / 0</code> or <code>50 / 30 / 20</code></div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Squad Form -->
+        <div class="card form-card hidden commander-only" id="squadFormCard">
+          <div class="card-header">
+            <h3 id="squadFormTitle">Create Rally / Garrison Squad</h3>
+            <button class="icon-btn" id="closeSquadFormBtn" type="button" aria-label="Close squad form">✕</button>
+          </div>
+          <form id="squadForm">
+            <input type="hidden" id="squadId" />
+            <div class="form-grid form-grid-identity">
+              <div class="form-field">
+                <label for="squadName">Squad Name <span class="req">*</span></label>
+                <input type="text" id="squadName" placeholder="e.g. Alpha Strike (Wave 1)" required maxlength="40" />
+              </div>
+              <div class="form-field">
+                <label for="squadType">Squad Type</label>
+                <select id="squadType">
+                  <option value="attack">Attack Rally Squad</option>
+                  <option value="garrison">Garrison &amp; Refill</option>
+                  <option value="turret">Turret Strike</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="squadCaptain">Assigned Captain</label>
+                <select id="squadCaptain"></select>
+              </div>
+              <div class="form-field">
+                <label for="squadRatio">Troop Ratio (Inf/Lan/Marks)</label>
+                <input type="text" id="squadRatio" placeholder="50 / 20 / 30" maxlength="24" />
+              </div>
+            </div>
+            <div class="form-grid" style="grid-template-columns: 1fr 1.6fr;">
+              <div class="form-field">
+                <label for="squadLeadHero">Required 1st-Slot Joiner Hero(es)</label>
+                <input type="text" id="squadLeadHero" placeholder="Jessie / Jasser / Seo-yoon" maxlength="60" />
+              </div>
+              <div class="form-field">
+                <label for="squadMembers">Assigned Joiners (comma-separated)</label>
+                <input type="text" id="squadMembers" placeholder="e.g. Nova, Kael, Ragnar, Yuki, Soren" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-ghost" id="cancelSquadFormBtn" type="button">Cancel</button>
+              <button class="btn btn-primary" type="submit">Save Squad</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Squad Cards Grid -->
+        <div class="squads-grid" id="squadsGrid"></div>
+
+        <!-- Live Buff, Pet & Minister Cooldown Timers -->
+        <div class="card" style="margin-top: 20px;">
+          <div class="card-header">
+            <div>
+              <h3>⚡ Live Pet, City Buff &amp; Minister Timers</h3>
+              <p class="section-desc">Track 2-hour combat pet buffs, city attack/defense buffs, 30-min Minister slots, and 3-min Turret volleys.</p>
+            </div>
+          </div>
+
+          <div class="buff-presets-row commander-only" id="buffPresetsRow"></div>
+
+          <form id="customBuffForm" class="custom-buff-form commander-only">
+            <input type="text" id="customBuffLabel" placeholder="Custom timer name (e.g. Vice President Buff)" maxlength="45" />
+            <input type="number" id="customBuffMins" placeholder="Minutes (e.g. 30)" min="0.5" max="1440" step="0.5" />
+            <button type="submit" class="btn btn-secondary btn-sm">+ Start Custom Timer</button>
+          </form>
+
+          <div class="active-buffs-list" id="activeBuffsList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== PRE-BATTLE CHECK-IN & AUTO-OPTIMIZER ==================== -->
+      <section class="tab-panel" id="panel-checkin">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Pre-Battle Alliance Check-In &amp; Auto-Squad Optimizer</h2>
+            <p class="section-desc">
+              Members submit their heroes, gear, power, troop counts, and march time ahead of SvS (even in Live Viewer Mode!). Then R4/R5s click <strong>Auto-Assign</strong> to place every joiner with the optimal rally captain.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm commander-only" id="ciLoadSampleBtn" type="button">Load Sample Check-Ins</button>
+            <button class="btn btn-amber btn-sm commander-only" id="ciRunOptimizerBtn" type="button">⚡ Auto-Assign Optimal Squads</button>
+          </div>
+        </div>
+
+        <!-- Check-In KPI Strip -->
+        <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+          <div class="kpi-card">
+            <div class="kpi-label">Checked-In Players</div>
+            <div class="kpi-value accent-ice" id="ciKpiCount">0</div>
+            <div class="kpi-sub">Ready for squad optimization</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Alliance Troops Reported</div>
+            <div class="kpi-value accent-amber" id="ciKpiTroops">0</div>
+            <div class="kpi-sub" id="ciKpiBreakdown">Inf 0 · Lan 0 · Marks 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Top Tier Readiness</div>
+            <div class="kpi-value" id="ciKpiT11">0 T11</div>
+            <div class="kpi-sub">Prioritized for 1st-4 Hero Buff Slots</div>
+          </div>
+        </div>
+
+        <!-- Self-Submit Player Check-In Form (Always interactive even in Live Viewer Mode!) -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📝 Submit Your Pre-Battle Profile</h3>
+            <span class="status-pill status-live">Open to Alliance Members</span>
+          </div>
+
+          <form id="checkinForm">
+            <input type="hidden" id="ciId" />
+            <div class="form-grid form-grid-identity">
+              <div class="form-field">
+                <label for="ciName">In-Game Name <span class="req">*</span></label>
+                <input type="text" id="ciName" placeholder="e.g. Nova" required maxlength="36" />
+              </div>
+              <div class="form-field">
+                <label for="ciAlliance">Alliance Tag</label>
+                <input type="text" id="ciAlliance" placeholder="e.g. ICE" maxlength="10" />
+              </div>
+              <div class="form-field">
+                <label for="ciPower">Total Power</label>
+                <input type="text" id="ciPower" placeholder="e.g. 155M" maxlength="20" />
+              </div>
+              <div class="form-field">
+                <label for="ciFurnace">Furnace / FC Level</label>
+                <select id="ciFurnace">
+                  <option value="FC8">FC8</option>
+                  <option value="FC7">FC7</option>
+                  <option value="FC6" selected>FC6</option>
+                  <option value="FC5">FC5</option>
+                  <option value="FC4">FC4</option>
+                  <option value="FC1–FC3">FC1–FC3</option>
+                  <option value="F30 or below">F30 or below</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-identity">
+              <div class="form-field">
+                <label for="ciTroopTier">Main Troop Tier</label>
+                <select id="ciTroopTier">
+                  <option value="T11">T11 (Helios)</option>
+                  <option value="T10" selected>T10</option>
+                  <option value="T9">T9</option>
+                  <option value="T8 or lower">T8 or lower</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="ciGearTier">Chief Gear Tier</label>
+                <select id="ciGearTier">
+                  <option value="Mythic T2+">Mythic T2+ (Red)</option>
+                  <option value="Mythic T1">Mythic T1</option>
+                  <option value="Mythic" selected>Mythic (Gold)</option>
+                  <option value="Epic T1+">Epic T1+ (Purple)</option>
+                  <option value="Epic">Epic</option>
+                  <option value="Rare / Below">Rare / Below</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="ciMarchCap">1-March Capacity</label>
+                <input type="text" id="ciMarchCap" placeholder="e.g. 150k" maxlength="16" />
+              </div>
+              <div class="form-field">
+                <label for="ciCastleMarch">Castle March (optional)</label>
+                <input type="text" id="ciCastleMarch" placeholder="e.g. 0:44" maxlength="12" />
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="form-field">
+                <label for="ciInfantry">Infantry Count</label>
+                <input type="text" id="ciInfantry" placeholder="e.g. 350k" maxlength="16" />
+              </div>
+              <div class="form-field">
+                <label for="ciLancer">Lancer Count</label>
+                <input type="text" id="ciLancer" placeholder="e.g. 220k" maxlength="16" />
+              </div>
+              <div class="form-field">
+                <label for="ciMarksman">Marksman Count</label>
+                <input type="text" id="ciMarksman" placeholder="e.g. 380k" maxlength="16" />
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="form-field">
+                <label for="ciAttackHero">Best Attack 1st-Slot Hero</label>
+                <select id="ciAttackHero">
+                  <option value="Jessie Lv5">Jessie (Skill Lv.5)</option>
+                  <option value="Jasser Lv5">Jasser (Skill Lv.5)</option>
+                  <option value="Seo-yoon Lv5">Seo-yoon (Skill Lv.5)</option>
+                  <option value="Jeronimo Lv5">Jeronimo (Skill Lv.5)</option>
+                  <option value="Jessie Lv4">Jessie (Lv.4)</option>
+                  <option value="Jasser Lv4">Jasser (Lv.4)</option>
+                  <option value="Seo-yoon Lv4">Seo-yoon (Lv.4)</option>
+                  <option value="Other / Low">Other / Below Lv.4</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="ciGarrisonHero">Best Garrison 1st-Slot Hero</label>
+                <select id="ciGarrisonHero">
+                  <option value="Patrick Lv5">Patrick (Skill Lv.5)</option>
+                  <option value="Sergey Lv5">Sergey (Skill Lv.5)</option>
+                  <option value="Ling Xue Lv5">Ling Xue (Skill Lv.5)</option>
+                  <option value="Walis Bokan Lv5">Walis Bokan (Skill Lv.5)</option>
+                  <option value="Patrick Lv4">Patrick (Lv.4)</option>
+                  <option value="Sergey Lv4">Sergey (Lv.4)</option>
+                  <option value="Other / Low">Other / Below Lv.4</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="ciPreferredRole">Role Preference</label>
+                <select id="ciPreferredRole">
+                  <option value="either">Flexible (Best Fit)</option>
+                  <option value="attack">Prefer Attack Rallies</option>
+                  <option value="garrison">Prefer Garrison Refills</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="ciNotes">Notes (Availability, Charms, Teleport Status)</label>
+              <input type="text" id="ciNotes" placeholder="e.g. Online full 6 hours, Lv7 charms, parked near Castle" maxlength="100" />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="ciSubmitBtn">✓ Submit Battle Profile</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Auto-Optimizer Recommended Assignments -->
+        <div class="card opt-results-card hidden" id="ciOptResultsWrap">
+          <div class="card-header">
+            <div>
+              <h3>⚡ Recommended Optimal Captain Assignments</h3>
+              <p class="section-desc">Guarantees 4 top Hero Buff slots per rally first, then balances troop tier, Inf/Marks composition, march capacity, and refill speed.</p>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="ciCopyOptBtn">📋 Copy Assignments</button>
+              <button type="button" class="btn btn-primary btn-sm commander-only" id="ciApplyOptBtn">✓ Apply to Squads Tab</button>
+            </div>
+          </div>
+          <div class="squads-grid" id="ciOptResultsGrid"></div>
+        </div>
+
+        <!-- Checked-In Members Table -->
+        <div class="empty-state hidden" id="ciEmptyState">
+          <div class="empty-icon">📋</div>
+          <h3>No Alliance Check-Ins Yet</h3>
+          <p>Share your Live Room link before SvS so alliance members can submit their heroes, gear, and troop counts above—or load sample data to test the Auto-Optimizer.</p>
+        </div>
+
+        <div class="table-wrap hidden" id="ciTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Player &amp; Gear</th>
+                <th>Tier / Cap</th>
+                <th class="col-num">Troops (Inf / Lan / Marks)</th>
+                <th>Joiner Heroes (Atk / Gar)</th>
+                <th class="col-num">Castle March</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ciTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== ENEMY INTEL & BATTLE REPORT TRACKER ==================== -->
+      <section class="tab-panel" id="panel-enemy-intel">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Enemy Intel &amp; Battle Report Tracker</h2>
+            <p class="section-desc">
+              Log enemy rally leaders and garrison leads from live SvS battle reports (stats, heroes, troop ratios, and march times) so all R4/R5s know who to double-rally or counter.
+            </p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-sm" id="eiCopyBriefBtn" type="button">📋 Copy Intel Brief</button>
+            <button class="btn btn-secondary btn-sm commander-only" id="eiLoadSampleBtn" type="button">Load Sample Intel</button>
+            <button class="btn btn-primary btn-sm commander-only" id="eiOpenAddBtn" type="button">+ Log Battle Report</button>
+          </div>
+        </div>
+
+        <!-- Log / Edit Enemy Intel Form -->
+        <div class="card form-card hidden commander-only" id="eiFormCard">
+          <div class="card-header">
+            <h3 id="eiFormTitle">Log Enemy Battle Report</h3>
+            <button class="icon-btn" id="eiCloseFormBtn" type="button" aria-label="Close form">✕</button>
+          </div>
+
+          <form id="eiForm">
+            <input type="hidden" id="eiId" />
+            <div class="form-grid form-grid-identity">
+              <div class="form-field">
+                <label for="eiName">Enemy Leader Name <span class="req">*</span></label>
+                <input type="text" id="eiName" placeholder="e.g. KrakensBane" required maxlength="36" />
+              </div>
+              <div class="form-field">
+                <label for="eiAlliance">Enemy Alliance</label>
+                <input type="text" id="eiAlliance" placeholder="e.g. VEX" maxlength="10" />
+              </div>
+              <div class="form-field">
+                <label for="eiRole">Role Observed</label>
+                <select id="eiRole">
+                  <option value="attack">Enemy Attack Whale</option>
+                  <option value="garrison">Enemy Garrison Lead</option>
+                  <option value="turret">Turret Striker</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="eiThreat">Threat Level</label>
+                <select id="eiThreat">
+                  <option value="high">🔴 High Whale</option>
+                  <option value="medium">🟠 Strong Lead</option>
+                  <option value="low">🟢 Beatable</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="march-inputs-block">
+              <div class="march-inputs-header">
+                <span class="march-inputs-title">Battle Report Combat Stats (%)</span>
+                <span class="march-inputs-hint">Enter numbers from the report bonus bars (e.g. <code>1140</code> for 1140%).</span>
+              </div>
+              <div class="form-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 0;">
+                <div class="form-field">
+                  <label for="eiAtk">⚔ Attack %</label>
+                  <input type="text" id="eiAtk" placeholder="e.g. 1120" />
+                </div>
+                <div class="form-field">
+                  <label for="eiDef">🛡 Defense %</label>
+                  <input type="text" id="eiDef" placeholder="e.g. 980" />
+                </div>
+                <div class="form-field">
+                  <label for="eiLeth">💥 Lethality %</label>
+                  <input type="text" id="eiLeth" placeholder="e.g. 1050" />
+                </div>
+                <div class="form-field">
+                  <label for="eiHp">❤ Health %</label>
+                  <input type="text" id="eiHp" placeholder="e.g. 1010" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-marches">
+              <div class="form-field">
+                <label for="eiTarget">Target Seen</label>
+                <select id="eiTarget">
+                  <option value="castle">🏰 Castle</option>
+                  <option value="north">⬆ North Turret</option>
+                  <option value="south">⬇ South Turret</option>
+                  <option value="east">➡ East Turret</option>
+                  <option value="west">⬅ West Turret</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="eiTier">FC / Troop Tier</label>
+                <input type="text" id="eiTier" placeholder="e.g. FC8 · T11" maxlength="20" />
+              </div>
+              <div class="form-field">
+                <label for="eiRallySize">Rally / Garrison Size</label>
+                <input type="text" id="eiRallySize" placeholder="e.g. 1.45M" maxlength="16" />
+              </div>
+              <div class="form-field">
+                <label for="eiRatio">Troop Ratio Seen</label>
+                <input type="text" id="eiRatio" placeholder="e.g. 50/20/30" maxlength="20" />
+              </div>
+              <div class="form-field">
+                <label for="eiMarch">Observed March</label>
+                <input type="text" id="eiMarch" placeholder="e.g. 0:41" maxlength="12" />
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns: 1.4fr 0.8fr;">
+              <div class="form-field">
+                <label for="eiHeroes">Heroes Observed</label>
+                <input type="text" id="eiHeroes" placeholder="e.g. Jeronimo / Mia / Gwen" maxlength="60" />
+              </div>
+              <div class="form-field">
+                <label for="eiOutcome">Report Outcome</label>
+                <select id="eiOutcome">
+                  <option value="scouting">🔍 Scout / Report Only</option>
+                  <option value="we_defended">✅ We Defended / Won</option>
+                  <option value="enemy_win">⚠ Enemy Won / Captured</option>
+                  <option value="close">⚖ Close Trade</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="eiNotes">Tactical Notes / Patterns</label>
+              <input type="text" id="eiNotes" placeholder="e.g. Always double rallies with ShadowWolf; weak to Infantry garrison" maxlength="140" />
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" id="eiCancelFormBtn">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save Enemy Report</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filter Toolbar -->
+        <div class="toolbar-row">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="eiSearch" placeholder="Search enemy leader, alliance, heroes, or notes..." />
+          </div>
+          <div class="toolbar-controls">
+            <select id="eiThreatFilter" aria-label="Filter by threat level">
+              <option value="all">All Threat Levels</option>
+              <option value="high">🔴 High Whales Only</option>
+              <option value="medium">🟠 Strong Leads</option>
+              <option value="low">🟢 Beatable</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="empty-state hidden" id="eiEmptyState">
+          <div class="empty-icon">🎯</div>
+          <h3>No Enemy Battle Reports Logged Yet</h3>
+          <p>As battle reports roll in during SvS, log enemy rally leaders' Atk/Def/Lethality/HP stats, heroes, ratios, and march times so every R4/R5 can coordinate counters.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary commander-only" id="eiEmptyAddBtn">+ Log First Battle Report</button>
+            <button type="button" class="btn btn-secondary commander-only" id="eiEmptySampleBtn">Try Sample Intel</button>
+          </div>
+        </div>
+
+        <div class="intel-list" id="eiList"></div>
+      </section>
+
+      <!-- ==================== STEP 5: LIVE SHARED BATTLE ROOM & SHARING ==================== -->
+      <section class="tab-panel" id="panel-live-room">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="section-title">Live Shared Battle Room &amp; Plan Sharing</h2>
+            <p class="section-desc">
+              Sync the exact same rally countdown, castle hold timer, and squads across your entire alliance in real time — hosted free on GitHub Pages.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Room Setup Card (When Disconnected) -->
+        <div class="card" id="liveRoomSetupCard">
+          <div class="card-header">
+            <h3>📡 Connect to a Live Shared Battle Room</h3>
+            <span class="status-pill status-local">Free Firebase Realtime DB</span>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns: 1.6fr 1fr 0.8fr;">
+            <div class="form-field">
+              <label for="liveDbUrlInput">Firebase Realtime Database URL <span class="req">*</span></label>
+              <input type="url" id="liveDbUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+            </div>
+            <div class="form-field">
+              <label for="liveRoomCodeInput">Battle Room Code <span class="req">*</span></label>
+              <input type="text" id="liveRoomCodeInput" placeholder="e.g. SVS412" maxlength="24" />
+            </div>
+            <div class="form-field">
+              <label for="livePinInput">Commander PIN (Optional)</label>
+              <input type="password" id="livePinInput" placeholder="e.g. 4120" maxlength="16" />
+            </div>
+          </div>
+
+          <p class="section-desc" style="margin-bottom: 14px;">
+            Only <strong>one R4/R5</strong> needs to enter the Firebase URL. When you copy the <strong>Alliance Viewer Link</strong>, everyone else clicks one link and joins automatically in safe read-only mode (with server clock-drift sync!).
+          </p>
+
+          <div class="header-actions">
+            <button class="btn btn-primary" id="liveConnectCommanderBtn" type="button">🚀 Start / Join as Commander</button>
+            <button class="btn btn-secondary" id="liveConnectViewerBtn" type="button">👁 Join as Read-Only Viewer</button>
+          </div>
+
+          <details class="advanced-timing-details" style="margin-top: 18px;">
+            <summary>How to set up a free Firebase Realtime Database in 2 minutes</summary>
+            <ol class="setup-steps-list">
+              <li>Go to <strong>console.firebase.google.com</strong> (free Google account) and click <strong>Create a project</strong> (e.g. <code>wos-battle-planner</code>).</li>
+              <li>In the left menu, open <strong>Build → Realtime Database</strong> and click <strong>Create Database</strong>.</li>
+              <li>Choose <strong>Start in test mode</strong> (valid for 30 days—perfect for SvS; or set rules so <code>rooms</code> allows read/write).</li>
+              <li>Copy the database URL at the top (looks like <code>https://your-project-default-rtdb.firebaseio.com</code>) and paste it above (or into <code>js/firebase-config.js</code> before pushing to GitHub).</li>
+            </ol>
+          </details>
+        </div>
+
+        <!-- Live Room Active Card (When Connected) -->
+        <div class="card live-active-card hidden" id="liveRoomActiveCard">
+          <div class="card-header">
+            <div>
+              <h3>🟢 Live Room Active: <span id="activeRoomCodeDisplay" class="accent-ice">—</span></h3>
+              <div class="live-meta-row">
+                <span id="activeRoomRoleBadge" class="role-badge role-garrison">Commander</span>
+                <span class="live-stat-pill" id="activeOnlineCount">1 connected</span>
+                <span class="live-stat-pill" id="activeClockOffset">+0.00s drift corrected</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-secondary btn-sm hidden" id="liveUnlockCommanderBtn" type="button">🔓 Unlock Commander</button>
+              <button class="btn btn-ghost btn-sm" id="liveLockViewerBtn" type="button">👁 Switch to Viewer</button>
+              <button class="btn btn-danger-ghost btn-sm" id="liveDisconnectBtn" type="button">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="form-field" style="margin-top: 12px;">
+            <label for="shareRoomUrlOutput">Shareable Alliance Viewer Link (Read-Only by default)</label>
+            <div class="adv-row">
+              <input type="text" id="shareRoomUrlOutput" readonly />
+              <button class="btn btn-primary btn-sm" id="copyRoomUrlBtn" type="button">📋 Copy Alliance Link</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zero-Setup Snapshot Link & JSON Backup -->
+        <div class="card">
+          <div class="card-header">
+            <h3>🔗 Offline Plan Sharing &amp; Backup (No Firebase Required)</h3>
+          </div>
+          <p class="section-desc" style="margin-bottom: 14px;">
+            Want to share your captain roster and squad plan with fellow R4/R5s right now without setting up a live database? Copy a <strong>Snapshot Link</strong> or export a JSON backup file.
+          </p>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="copySnapshotLinkBtn" type="button">🔗 Copy Snapshot Plan Link</button>
+            <button class="btn btn-ghost" id="exportPlanJsonBtn" type="button">⬇ Download JSON Backup</button>
+            <label class="btn btn-ghost" style="cursor:pointer;">
+              ⬆ Import JSON File
+              <input type="file" id="importPlanJsonInput" accept="application/json,.json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script defer src="js/firebase-config.js"></script>
+
+  <script defer src="js/utils.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/rallySync.js"></script>
+  <script defer src="js/battlefield.js"></script>
+  <script defer src="js/squadsBuffs.js"></script>
+  <script defer src="js/rosterCheckin.js"></script>
+  <script defer src="js/enemyIntel.js"></script>
+  <script defer src="js/liveRoom.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

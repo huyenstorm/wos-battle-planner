@@ -1,0 +1,601 @@
+/* =========================================================
+   WOS Battle Planner — Pre-Battle Member Check-In
+   & High-Efficiency Auto-Squad Optimizer
+   ========================================================= */
+(function (global) {
+  const WOS = (global.WOS = global.WOS || {});
+  const { utils, store } = WOS;
+
+  const els = {};
+  let lastRecommendation = null;
+
+  const ATTACK_HERO_SCORES = {
+    'Jessie Lv5': 100,
+    'Jasser Lv5': 98,
+    'Seo-yoon Lv5': 96,
+    'Jeronimo Lv5': 95,
+    'Jessie Lv4': 82,
+    'Jasser Lv4': 80,
+    'Seo-yoon Lv4': 78,
+    'Other / Low': 35
+  };
+
+  const GARRISON_HERO_SCORES = {
+    'Patrick Lv5': 100,
+    'Sergey Lv5': 96,
+    'Ling Xue Lv5': 94,
+    'Walis Bokan Lv5': 90,
+    'Patrick Lv4': 82,
+    'Sergey Lv4': 80,
+    'Other / Low': 35
+  };
+
+  const TIER_SCORES = {
+    'T11': 100,
+    'T10': 82,
+    'T9': 60,
+    'T8 or lower': 35
+  };
+
+  const GEAR_SCORES = {
+    'Mythic T2+': 100,
+    'Mythic T1': 88,
+    'Mythic': 76,
+    'Epic T1+': 62,
+    'Epic': 50,
+    'Rare / Below': 30
+  };
+
+  function parseKNumber(raw) {
+    if (raw === null || raw === undefined) return 0;
+    const str = String(raw).trim().toLowerCase().replace(/,/g, '');
+    if (!str) return 0;
+    if (str.endsWith('m')) return Math.round(parseFloat(str) * 1000000) || 0;
+    if (str.endsWith('k')) return Math.round(parseFloat(str) * 1000) || 0;
+    const num = parseFloat(str);
+    if (Number.isNaN(num)) return 0;
+    // If someone types "350" for troop count (meaning 350k), keep raw if >= 1000, else treat small troop inputs intelligently via placeholder hint
+    return Math.round(num);
+  }
+
+  function formatCompact(n) {
+    const val = Number(n) || 0;
+    if (val >= 1000000) return `${(val / 1000000).toFixed(2)}M`;
+    if (val >= 1000) return `${Math.round(val / 1000)}k`;
+    return String(val);
+  }
+
+  /* ---------- Efficiency Scoring & Auto-Optimizer ---------- */
+  function scorePlayerForAttack(p) {
+    const heroScore = ATTACK_HERO_SCORES[p.attackHero] || 35;
+    const tierScore = TIER_SCORES[p.troopTier] || 60;
+    const gearScore = GEAR_SCORES[p.gearTier] || 50;
+    const totalTroops = Math.max(1, (p.infantry || 0) + (p.lancer || 0) + (p.marksman || 0));
+    const offenseRatio = ((p.marksman || 0) + (p.lancer || 0)) / totalTroops; // Attack rallies love Marksman/Lancer depth
+    const capScore = Math.min(100, ((p.marchCap || 100000) / 180000) * 100);
+    const prefBonus = p.preferredRole === 'attack' ? 12 : p.preferredRole === 'garrison' ? -18 : 0;
+    return Math.round(heroScore * 0.42 + tierScore * 0.22 + capScore * 0.16 + gearScore * 0.1 + offenseRatio * 100 * 0.1 + prefBonus);
+  }
+
+  function scorePlayerForGarrison(p) {
+    const heroScore = GARRISON_HERO_SCORES[p.garrisonHero] || 35;
+    const tierScore = TIER_SCORES[p.troopTier] || 60;
+    const gearScore = GEAR_SCORES[p.gearTier] || 50;
+    const totalTroops = Math.max(1, (p.infantry || 0) + (p.lancer || 0) + (p.marksman || 0));
+    const infRatio = (p.infantry || 0) / totalTroops; // Garrison loves heavy Infantry (60/40/0)
+    const capScore = Math.min(100, ((p.marchCap || 100000) / 180000) * 100);
+    // Faster castle march helps urgent garrison refills!
+    const speedBonus = p.castleMarchSec != null && p.castleMarchSec <= 45 ? 10 : p.castleMarchSec != null && p.castleMarchSec <= 65 ? 5 : 0;
+    const prefBonus = p.preferredRole === 'garrison' ? 14 : p.preferredRole === 'attack' ? -15 : 0;
+    return Math.round(heroScore * 0.4 + tierScore * 0.2 + capScore * 0.15 + infRatio * 100 * 0.15 + gearScore * 0.1 + speedBonus + prefBonus);
+  }
+
+  function isTopAttackHero(hero) {
+    return (ATTACK_HERO_SCORES[hero] || 0) >= 80;
+  }
+
+  function isTopGarrisonHero(hero) {
+    return (GARRISON_HERO_SCORES[hero] || 0) >= 80;
+  }
+
+  /**
+   * Builds optimal captain-to-joiner squads:
+   * 1. Creates buckets from registered Rally Captains (Attack/Flex -> Attack Rally; Garrison -> Garrison Squad;
+   *    if a Flex captain exists and no dedicated Garrison captain exists, creates a Castle Garrison bucket for the strongest Flex/Garrison lead).
+   * 2. Pass 1 (Hero Buff Guarantee): Gives every Attack captain up to 4 Lv4/Lv5 Attack-Hero joiners and every Garrison lead up to 4 Lv4/Lv5 Garrison-Hero joiners.
+   * 3. Pass 2 (Capacity & Troop-Mix Fill): Distributes remaining joiners by highest role-fit score + balanced march capacity + march time compatibility!
+   */
+  function runAutoOptimizer(state) {
+    const captains = state.captains || [];
+    const checkins = state.checkins || [];
+
+    if (captains.length === 0) {
+      WOS.ui.showToast('Add Rally Captains in the first tab before running Auto-Assign.');
+      return null;
+    }
+    if (checkins.length === 0) {
+      WOS.ui.showToast('Add or collect Player Check-Ins first (or try Sample Check-Ins).');
+      return null;
+    }
+
+    const captainNamesLower = new Set(captains.map((c) => c.name.trim().toLowerCase()));
+    const availableJoiners = checkins.filter((p) => !captainNamesLower.has(p.name.trim().toLowerCase()));
+
+    if (availableJoiners.length === 0) {
+      WOS.ui.showToast('All checked-in players are already Rally Captains — add joiners to optimize!');
+      return null;
+    }
+
+    // Build rally buckets from Captains (sorted by Castle march time so primary leads get top fill)
+    const sortedCaps = [...captains].sort((a, b) => {
+      const am = a.marchTimes?.castle ?? 999;
+      const bm = b.marchTimes?.castle ?? 999;
+      return am - bm;
+    });
+
+    const buckets = sortedCaps.map((c, idx) => {
+      const isGarrison = c.role === 'garrison';
+      const label = c.alliance ? `[${c.alliance}] ${c.name}` : c.name;
+      return {
+        captainId: c.id,
+        captainName: label,
+        rawName: c.name,
+        castleMarchSec: c.marchTimes?.castle ?? null,
+        type: isGarrison ? 'garrison' : 'attack',
+        squadName: isGarrison
+          ? `Garrison — ${c.name}`
+          : `Rally Wave #${idx + 1} — ${c.name}`,
+        leadHero: isGarrison
+          ? 'Patrick / Sergey / Ling Xue'
+          : 'Jessie / Jasser / Seo-yoon / Jeronimo',
+        ratio: isGarrison ? '60 / 40 / 0' : '50 / 20 / 30',
+        heroSlotsFilled: 0,
+        totalMarchCap: 0,
+        assigned: [] // { player, reason, score, isHeroSlot }
+      };
+    });
+
+    // If all captains are attack/flex and none are garrison, designate the last flex captain as Garrison if >1 captain
+    if (!buckets.some((b) => b.type === 'garrison') && buckets.length > 1) {
+      const flexIdx = [...buckets].reverse().findIndex((b) => {
+        const cap = captains.find((c) => c.id === b.captainId);
+        return cap && cap.role === 'both';
+      });
+      if (flexIdx >= 0) {
+        const realIdx = buckets.length - 1 - flexIdx;
+        buckets[realIdx].type = 'garrison';
+        buckets[realIdx].squadName = `Castle Garrison — ${buckets[realIdx].rawName}`;
+        buckets[realIdx].leadHero = 'Patrick / Sergey / Ling Xue';
+        buckets[realIdx].ratio = '60 / 40 / 0';
+      }
+    }
+
+    const unassigned = new Map(availableJoiners.map((p) => [p.id, p]));
+
+    // Pass 1: Guarantee up to 4 Hero Buff Slots per Captain (round-robin across captains so every rally gets strong buffs!)
+    for (let slot = 0; slot < 4; slot++) {
+      for (const bucket of buckets) {
+        let bestPlayer = null;
+        let bestScore = -Infinity;
+
+        unassigned.forEach((p) => {
+          const hasRightHero = bucket.type === 'garrison' ? isTopGarrisonHero(p.garrisonHero) : isTopAttackHero(p.attackHero);
+          if (!hasRightHero) return;
+          const sc = bucket.type === 'garrison' ? scorePlayerForGarrison(p) : scorePlayerForAttack(p);
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestPlayer = p;
+          }
+        });
+
+        if (bestPlayer) {
+          const heroUsed = bucket.type === 'garrison' ? bestPlayer.garrisonHero : bestPlayer.attackHero;
+          bucket.assigned.push({
+            player: bestPlayer,
+            isHeroSlot: true,
+            score: bestScore,
+            reason: `★ Buff Slot (${heroUsed} · ${bestPlayer.troopTier || 'T10'} · ${formatCompact(bestPlayer.marchCap || 120000)} cap)`
+          });
+          bucket.heroSlotsFilled += 1;
+          bucket.totalMarchCap += bestPlayer.marchCap || 120000;
+          unassigned.delete(bestPlayer.id);
+        }
+      }
+    }
+
+    // Pass 2: Assign remaining joiners to the captain where they bring the highest marginal efficiency (balanced by fill)
+    const remainingList = Array.from(unassigned.values()).sort(
+      (a, b) => (b.marchCap || 0) - (a.marchCap || 0)
+    );
+
+    remainingList.forEach((p) => {
+      let chosenBucket = null;
+      let bestCombined = -Infinity;
+      let rawRoleScore = 0;
+
+      buckets.forEach((b) => {
+        const roleScore = b.type === 'garrison' ? scorePlayerForGarrison(p) : scorePlayerForAttack(p);
+        // Balance load so one captain doesn't get 25 joiners while another gets 4
+        const loadPenalty = b.assigned.length * 6;
+        // Slight bonus if joiner's Castle march time is close to or faster than captain's for smooth refills
+        let marchBonus = 0;
+        if (b.type === 'garrison' && p.castleMarchSec != null && p.castleMarchSec <= 45) {
+          marchBonus = 8;
+        }
+        const combined = roleScore + marchBonus - loadPenalty;
+        if (combined > bestCombined) {
+          bestCombined = combined;
+          chosenBucket = b;
+          rawRoleScore = roleScore;
+        }
+      });
+
+      if (chosenBucket) {
+        const heroHint = chosenBucket.type === 'garrison' ? p.garrisonHero : p.attackHero;
+        const troopTag = chosenBucket.type === 'garrison'
+          ? `${formatCompact(p.infantry || 0)} Inf`
+          : `${formatCompact((p.marksman || 0) + (p.lancer || 0))} Marks/Lan`;
+        chosenBucket.assigned.push({
+          player: p,
+          isHeroSlot: false,
+          score: rawRoleScore,
+          reason: `${p.troopTier || 'T10'} · ${troopTag} · ${heroHint || 'Fill'}`
+        });
+        chosenBucket.totalMarchCap += p.marchCap || 120000;
+      }
+    });
+
+    return buckets;
+  }
+
+  /* ---------- Store / Firebase Mutations ---------- */
+  function handleCheckinSubmit(e) {
+    e.preventDefault();
+    const name = els.ciName.value.trim();
+    if (!name) {
+      WOS.ui.showToast('Please enter your In-Game Player Name.');
+      els.ciName.focus();
+      return;
+    }
+
+    const castleMarchSec = utils.parseMarchSeconds(els.ciCastleMarch.value);
+    if (Number.isNaN(castleMarchSec)) {
+      WOS.ui.showToast('Invalid Castle March time (use e.g. 42 or 1:05).');
+      return;
+    }
+
+    const existingId = els.ciId.value;
+    const profile = {
+      id: existingId || utils.uid('mem'),
+      name,
+      alliance: els.ciAlliance.value.trim().replace(/^\[|\]$/g, ''),
+      power: els.ciPower.value.trim(),
+      furnace: els.ciFurnace.value,
+      troopTier: els.ciTroopTier.value,
+      gearTier: els.ciGearTier.value,
+      marchCap: parseKNumber(els.ciMarchCap.value) || 120000,
+      infantry: parseKNumber(els.ciInfantry.value),
+      lancer: parseKNumber(els.ciLancer.value),
+      marksman: parseKNumber(els.ciMarksman.value),
+      attackHero: els.ciAttackHero.value,
+      garrisonHero: els.ciGarrisonHero.value,
+      preferredRole: els.ciPreferredRole.value,
+      castleMarchSec,
+      notes: els.ciNotes.value.trim(),
+      updatedAt: store.getServerNow()
+    };
+
+    // Route through Live Room check-in writer if connected (allows alliance members to self-submit even in Viewer Mode!)
+    if (WOS.liveRoom && WOS.liveRoom.submitCheckin && WOS.liveRoom.isConnected && WOS.liveRoom.isConnected()) {
+      WOS.liveRoom.submitCheckin(profile);
+    } else {
+      store.update((s) => {
+        if (!Array.isArray(s.checkins)) s.checkins = [];
+        const idx = s.checkins.findIndex((c) => c.id === profile.id);
+        if (idx >= 0) s.checkins[idx] = profile;
+        else s.checkins.push(profile);
+      });
+    }
+
+    els.checkinForm.reset();
+    els.ciId.value = '';
+    els.ciSubmitBtn.textContent = '✓ Submit Battle Profile';
+    WOS.ui.showToast(existingId ? `Updated ${profile.name}'s profile` : `Checked in ${profile.name}!`);
+  }
+
+  function editCheckin(id) {
+    const p = (store.getState().checkins || []).find((c) => c.id === id);
+    if (!p) return;
+    els.ciId.value = p.id;
+    els.ciName.value = p.name || '';
+    els.ciAlliance.value = p.alliance || '';
+    els.ciPower.value = p.power || '';
+    els.ciFurnace.value = p.furnace || 'FC6';
+    els.ciTroopTier.value = p.troopTier || 'T10';
+    els.ciGearTier.value = p.gearTier || 'Mythic';
+    els.ciMarchCap.value = p.marchCap ? formatCompact(p.marchCap) : '';
+    els.ciInfantry.value = p.infantry ? formatCompact(p.infantry) : '';
+    els.ciLancer.value = p.lancer ? formatCompact(p.lancer) : '';
+    els.ciMarksman.value = p.marksman ? formatCompact(p.marksman) : '';
+    els.ciAttackHero.value = p.attackHero || 'Jessie Lv5';
+    els.ciGarrisonHero.value = p.garrisonHero || 'Patrick Lv5';
+    els.ciPreferredRole.value = p.preferredRole || 'either';
+    els.ciCastleMarch.value = p.castleMarchSec != null ? utils.formatMarchSeconds(p.castleMarchSec) : '';
+    els.ciNotes.value = p.notes || '';
+    els.ciSubmitBtn.textContent = `Update ${p.name}`;
+    els.checkinForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function deleteCheckin(id) {
+    const p = (store.getState().checkins || []).find((c) => c.id === id);
+    if (!p) return;
+    if (!global.confirm(`Remove ${p.name} from pre-battle check-ins?`)) return;
+    if (WOS.liveRoom && WOS.liveRoom.deleteCheckin && WOS.liveRoom.isConnected && WOS.liveRoom.isConnected()) {
+      WOS.liveRoom.deleteCheckin(id);
+    } else {
+      store.update((s) => {
+        s.checkins = (s.checkins || []).filter((c) => c.id !== id);
+      });
+    }
+    WOS.ui.showToast(`Removed ${p.name}`);
+  }
+
+  function loadSampleCheckins() {
+    if ((store.getState().checkins || []).length > 0 && !global.confirm('Replace current check-ins with 12 sample alliance members?')) {
+      return;
+    }
+    const samples = [
+      { name: 'Nova', alliance: 'ICE', power: '162M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', marchCap: 165000, infantry: 320000, lancer: 260000, marksman: 440000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'attack', castleMarchSec: 39, notes: 'Full Lv7 charms' },
+      { name: 'Kael', alliance: 'ICE', power: '148M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', marchCap: 155000, infantry: 290000, lancer: 240000, marksman: 390000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
+      { name: 'Ragnar', alliance: 'ICE', power: '170M', furnace: 'FC8', troopTier: 'T11', gearTier: 'Mythic T2+', marchCap: 175000, infantry: 540000, lancer: 320000, marksman: 210000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
+      { name: 'Yuki', alliance: 'ICE', power: '139M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 145000, infantry: 260000, lancer: 220000, marksman: 360000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
+      { name: 'Soren', alliance: 'FURY', power: '155M', furnace: 'FC7', troopTier: 'T11', gearTier: 'Mythic T1', marchCap: 160000, infantry: 480000, lancer: 290000, marksman: 190000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
+      { name: 'Luna', alliance: 'ICE', power: '134M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 142000, infantry: 250000, lancer: 230000, marksman: 350000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
+      { name: 'Dante', alliance: 'FURY', power: '151M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic T1', marchCap: 152000, infantry: 310000, lancer: 270000, marksman: 380000, attackHero: 'Jasser Lv5', garrisonHero: 'Walis Bokan Lv5', preferredRole: 'either', castleMarchSec: 42, notes: '' },
+      { name: 'Freya', alliance: 'FURY', power: '142M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Mythic', marchCap: 148000, infantry: 460000, lancer: 280000, marksman: 170000, attackHero: 'Seo-yoon Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 41, notes: 'Garrison refill ready' },
+      { name: 'Boreal', alliance: 'ICE', power: '126M', furnace: 'FC6', troopTier: 'T10', gearTier: 'Epic T1+', marchCap: 135000, infantry: 240000, lancer: 210000, marksman: 310000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv4', preferredRole: 'either', castleMarchSec: 53, notes: '' },
+      { name: 'Aegis', alliance: 'FURY', power: '144M', furnace: 'FC7', troopTier: 'T10', gearTier: 'Mythic', marchCap: 150000, infantry: 510000, lancer: 260000, marksman: 160000, attackHero: 'Other / Low', garrisonHero: 'Ling Xue Lv5', preferredRole: 'garrison', castleMarchSec: 35, notes: 'Parked right on Castle' },
+      { name: 'Kira', alliance: 'ICE', power: '118M', furnace: 'FC5', troopTier: 'T10', gearTier: 'Epic T1+', marchCap: 130000, infantry: 220000, lancer: 190000, marksman: 280000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 50, notes: '' },
+      { name: 'Tundra', alliance: 'FURY', power: '112M', furnace: 'FC5', troopTier: 'T10', gearTier: 'Epic', marchCap: 125000, infantry: 280000, lancer: 200000, marksman: 220000, attackHero: 'Jessie Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 49, notes: '' }
+    ].map((s) => ({ ...s, id: utils.uid('mem'), updatedAt: store.getServerNow() }));
+
+    if (WOS.liveRoom && WOS.liveRoom.replaceAllCheckins && WOS.liveRoom.isConnected && WOS.liveRoom.isConnected()) {
+      WOS.liveRoom.replaceAllCheckins(samples);
+    } else {
+      store.update((st) => {
+        st.checkins = samples;
+      });
+    }
+    WOS.ui.showToast('Loaded 12 sample alliance member profiles');
+  }
+
+  function applyRecommendationToSquads() {
+    if (!lastRecommendation || lastRecommendation.length === 0) return;
+    if ((store.getState().squads || []).length > 0 && !global.confirm('Replace existing squads in the Squads & Buffs tab with these optimized assignments?')) {
+      return;
+    }
+
+    const newSquads = lastRecommendation.map((b) => ({
+      id: utils.uid('sq'),
+      name: b.squadName,
+      type: b.type,
+      captainName: b.captainName,
+      leadHero: b.leadHero,
+      ratio: b.ratio,
+      members: b.assigned.map((a) => (a.isHeroSlot ? `★ ${a.player.name}` : a.player.name))
+    }));
+
+    store.update((s) => {
+      s.squads = newSquads;
+    });
+    WOS.ui.showToast('Applied optimized assignments to Squads & Buffs!');
+    WOS.ui.switchTab('squads');
+  }
+
+  function copyRecommendations() {
+    if (!lastRecommendation || lastRecommendation.length === 0) {
+      WOS.ui.showToast('Run Auto-Assign first.');
+      return;
+    }
+    const lines = ['⚡ **WOS OPTIMAL RALLY JOINER ASSIGNMENTS**', '_(★ = Priority 1st-4 Hero Buff Slot)_', ''];
+    lastRecommendation.forEach((b) => {
+      const marchTxt = b.castleMarchSec != null ? ` · Castle March ${utils.formatMarchSeconds(b.castleMarchSec)}` : '';
+      lines.push(`**${b.squadName}** (Lead: **${b.captainName}**${marchTxt})`);
+      lines.push(`• 1st Hero: \`${b.leadHero}\` · Ratio: \`${b.ratio}\` · Est. Fill: \`${formatCompact(b.totalMarchCap)}\``);
+      b.assigned.forEach((a) => {
+        const star = a.isHeroSlot ? '★ ' : '• ';
+        lines.push(`  ${star}**${a.player.name}** — ${a.reason}`);
+      });
+      lines.push('');
+    });
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lines.join('\n')).then(
+        () => WOS.ui.showToast('Copied Optimized Squad Assignments!'),
+        () => WOS.ui.showToast('Copy failed')
+      );
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderRecommendations(buckets) {
+    if (!buckets || buckets.length === 0) {
+      els.optResultsWrap.classList.add('hidden');
+      return;
+    }
+    els.optResultsWrap.classList.remove('hidden');
+
+    els.optResultsGrid.innerHTML = buckets
+      .map((b) => {
+        const typeBadge = b.type === 'garrison'
+          ? '<span class="role-badge role-garrison">Garrison</span>'
+          : '<span class="role-badge role-attack">Attack Rally</span>';
+        const rows = b.assigned.length
+          ? b.assigned
+              .map(
+                (a) => `
+                  <div class="opt-member-row ${a.isHeroSlot ? 'is-hero-slot' : ''}">
+                    <div class="opt-member-name">
+                      <strong>${a.isHeroSlot ? '★ ' : ''}${utils.escapeHtml(a.player.name)}</strong>
+                      <span class="opt-score">${a.score} pts</span>
+                    </div>
+                    <div class="opt-member-reason">${utils.escapeHtml(a.reason)}</div>
+                  </div>`
+              )
+              .join('')
+          : '<div class="captain-meta">No joiners assigned</div>';
+
+        return `
+          <div class="squad-card">
+            <div class="squad-card-top">
+              <div>
+                <h4 class="squad-title">${utils.escapeHtml(b.squadName)}</h4>
+                <div class="squad-captain">
+                  ${utils.escapeHtml(b.captainName)}
+                  ${b.castleMarchSec != null ? `· Castle ${utils.formatMarchSeconds(b.castleMarchSec)}` : ''}
+                </div>
+              </div>
+              ${typeBadge}
+            </div>
+            <div class="squad-rules-box">
+              <div><span class="rule-k">Hero Buff Slots Filled:</span> <span class="rule-v accent-ice">${b.heroSlotsFilled}/4</span></div>
+              <div><span class="rule-k">Combined March Cap:</span> <span class="rule-v accent-amber">${formatCompact(b.totalMarchCap)}</span> (${b.assigned.length} joiners)</div>
+              <div><span class="rule-k">Ratio:</span> <span class="rule-v">${b.ratio}</span></div>
+            </div>
+            <div class="opt-members-list">${rows}</div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function render(state) {
+    if (!els.checkinTableBody) return;
+    const checkins = state.checkins || [];
+    els.checkinCountBadge.textContent = checkins.length;
+    els.checkinKpiCount.textContent = checkins.length;
+
+    const totalInf = checkins.reduce((sum, p) => sum + (p.infantry || 0), 0);
+    const totalLan = checkins.reduce((sum, p) => sum + (p.lancer || 0), 0);
+    const totalMarks = checkins.reduce((sum, p) => sum + (p.marksman || 0), 0);
+    const t11Count = checkins.filter((p) => p.troopTier === 'T11').length;
+
+    els.checkinKpiTroops.textContent = formatCompact(totalInf + totalLan + totalMarks);
+    els.checkinKpiBreakdown.textContent = `Inf ${formatCompact(totalInf)} · Lan ${formatCompact(totalLan)} · Marks ${formatCompact(totalMarks)}`;
+    els.checkinKpiT11.textContent = `${t11Count} T11`;
+
+    if (checkins.length === 0) {
+      els.checkinEmpty.classList.remove('hidden');
+      els.checkinTableWrap.classList.add('hidden');
+      return;
+    }
+
+    els.checkinEmpty.classList.add('hidden');
+    els.checkinTableWrap.classList.remove('hidden');
+
+    const sorted = [...checkins].sort((a, b) => (b.marchCap || 0) - (a.marchCap || 0));
+    els.checkinTableBody.innerHTML = sorted
+      .map((p) => {
+        const allianceTag = p.alliance ? `<span class="alliance-tag">[${utils.escapeHtml(p.alliance)}]</span>` : '';
+        const troopStr = `${formatCompact(p.infantry)} / ${formatCompact(p.lancer)} / ${formatCompact(p.marksman)}`;
+        return `
+          <tr>
+            <td>
+              <div class="captain-cell">
+                <div class="captain-name-line">${allianceTag}<span>${utils.escapeHtml(p.name)}</span></div>
+                <div class="captain-meta">${utils.escapeHtml([p.furnace, p.power, p.gearTier].filter(Boolean).join(' · '))}</div>
+              </div>
+            </td>
+            <td><strong>${utils.escapeHtml(p.troopTier || 'T10')}</strong><div class="captain-meta">Cap ${formatCompact(p.marchCap)}</div></td>
+            <td class="col-num" style="font-size:0.82rem;">${troopStr}</td>
+            <td>
+              <div style="font-size:0.8rem;">⚔ ${utils.escapeHtml(p.attackHero || '—')}</div>
+              <div class="captain-meta">🛡 ${utils.escapeHtml(p.garrisonHero || '—')}</div>
+            </td>
+            <td class="col-num">${p.castleMarchSec != null ? `<span class="march-val">${utils.formatMarchSeconds(p.castleMarchSec)}</span>` : '<span class="march-empty">—</span>'}</td>
+            <td class="col-actions">
+              <div class="row-actions">
+                <button type="button" class="btn btn-ghost btn-xs" data-action="edit-ci" data-id="${utils.escapeHtml(p.id)}">Edit</button>
+                <button type="button" class="btn btn-danger-ghost btn-xs commander-only" data-action="del-ci" data-id="${utils.escapeHtml(p.id)}">✕</button>
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join('');
+  }
+
+  /* ---------- DOM & Events ---------- */
+  function cacheDom() {
+    els.checkinCountBadge = document.getElementById('checkinCountBadge');
+    els.checkinKpiCount = document.getElementById('ciKpiCount');
+    els.checkinKpiTroops = document.getElementById('ciKpiTroops');
+    els.checkinKpiBreakdown = document.getElementById('ciKpiBreakdown');
+    els.checkinKpiT11 = document.getElementById('ciKpiT11');
+
+    els.checkinForm = document.getElementById('checkinForm');
+    els.ciId = document.getElementById('ciId');
+    els.ciName = document.getElementById('ciName');
+    els.ciAlliance = document.getElementById('ciAlliance');
+    els.ciPower = document.getElementById('ciPower');
+    els.ciFurnace = document.getElementById('ciFurnace');
+    els.ciTroopTier = document.getElementById('ciTroopTier');
+    els.ciGearTier = document.getElementById('ciGearTier');
+    els.ciMarchCap = document.getElementById('ciMarchCap');
+    els.ciInfantry = document.getElementById('ciInfantry');
+    els.ciLancer = document.getElementById('ciLancer');
+    els.ciMarksman = document.getElementById('ciMarksman');
+    els.ciAttackHero = document.getElementById('ciAttackHero');
+    els.ciGarrisonHero = document.getElementById('ciGarrisonHero');
+    els.ciPreferredRole = document.getElementById('ciPreferredRole');
+    els.ciCastleMarch = document.getElementById('ciCastleMarch');
+    els.ciNotes = document.getElementById('ciNotes');
+    els.ciSubmitBtn = document.getElementById('ciSubmitBtn');
+
+    els.loadSampleCheckinsBtn = document.getElementById('ciLoadSampleBtn');
+    els.runOptimizerBtn = document.getElementById('ciRunOptimizerBtn');
+    els.optResultsWrap = document.getElementById('ciOptResultsWrap');
+    els.optResultsGrid = document.getElementById('ciOptResultsGrid');
+    els.applyOptBtn = document.getElementById('ciApplyOptBtn');
+    els.copyOptBtn = document.getElementById('ciCopyOptBtn');
+
+    els.checkinEmpty = document.getElementById('ciEmptyState');
+    els.checkinTableWrap = document.getElementById('ciTableWrap');
+    els.checkinTableBody = document.getElementById('ciTableBody');
+  }
+
+  function bindEvents() {
+    els.checkinForm.addEventListener('submit', handleCheckinSubmit);
+    els.loadSampleCheckinsBtn.addEventListener('click', loadSampleCheckins);
+
+    els.runOptimizerBtn.addEventListener('click', () => {
+      const buckets = runAutoOptimizer(store.getState());
+      if (buckets) {
+        lastRecommendation = buckets;
+        renderRecommendations(buckets);
+        els.optResultsWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        WOS.ui.showToast(`Optimized joiners across ${buckets.length} rally captain(s)!`);
+      }
+    });
+
+    els.applyOptBtn.addEventListener('click', applyRecommendationToSquads);
+    els.copyOptBtn.addEventListener('click', copyRecommendations);
+
+    els.checkinTableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      if (btn.dataset.action === 'edit-ci') editCheckin(btn.dataset.id);
+      else if (btn.dataset.action === 'del-ci') deleteCheckin(btn.dataset.id);
+    });
+  }
+
+  function init() {
+    cacheDom();
+    if (!els.checkinForm) return;
+    bindEvents();
+    render(store.getState());
+  }
+
+  WOS.rosterCheckin = {
+    init,
+    render
+  };
+})(window);
