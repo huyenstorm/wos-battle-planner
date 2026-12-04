@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="styles.css?v=1.4.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +24,7 @@
               <span class="pulse-dot"></span> Local Mode
             </span>
             <span class="dot-sep">•</span>
-            <span id="appVersionBadge" class="version-tag">v1.3.0</span>
+            <span id="appVersionBadge" class="version-tag">v1.4.0</span>
           </div>
         </div>
       </div>
@@ -53,9 +53,12 @@
     <div id="viewerModeBanner" class="viewer-banner hidden">
       <div class="viewer-banner-msg">
         <span>👁</span>
-        <span id="viewerBannerText">Live Viewer Mode — Read-Only</span>
+        <span id="viewerBannerText">Alliance Member Mode — Submit your heroes &amp; troops in Check-In; rally controls are R4/R5 only.</span>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" id="viewerUnlockBtn">🔓 Unlock Commander (PIN)</button>
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="viewerGoCheckinBtn">📋 Submit My Heroes &amp; Troops</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="viewerUnlockBtn">🔓 R4/R5 Unlock</button>
+      </div>
     </div>
 
     <!-- Primary Navigation Tabs (Zero Horizontal Scrolling) -->
@@ -770,9 +773,20 @@
               </div>
             </div>
 
+            <div class="form-grid" style="grid-template-columns: 1.4fr 1fr;">
+              <div class="form-field">
+                <label for="ciMainHeroes">Main March Heroes (Inf / Lan / Marks)</label>
+                <input type="text" id="ciMainHeroes" placeholder="e.g. Hector / Mia / Gwen" maxlength="60" />
+              </div>
+              <div class="form-field">
+                <label for="ciCharms">Chief Charms / Hero Gear Note</label>
+                <input type="text" id="ciCharms" placeholder="e.g. Lv.7 Charms · Red Inf Gear" maxlength="60" />
+              </div>
+            </div>
+
             <div class="form-field">
-              <label for="ciNotes">Notes (Availability, Charms, Teleport Status)</label>
-              <input type="text" id="ciNotes" placeholder="e.g. Online full 6 hours, Lv7 charms, parked near Castle" maxlength="100" />
+              <label for="ciNotes">Notes (Availability, Teleport Status)</label>
+              <input type="text" id="ciNotes" placeholder="e.g. Online full 6 hours, parked near Castle" maxlength="100" />
             </div>
 
             <div class="form-actions">
@@ -1105,17 +1119,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=1.3.0"></script>
+  <script defer src="js/firebase-config.js?v=1.4.0"></script>
 
-  <script defer src="js/utils.js?v=1.3.0"></script>
-  <script defer src="js/store.js?v=1.3.0"></script>
-  <script defer src="js/audio.js?v=1.3.0"></script>
-  <script defer src="js/rallySync.js?v=1.3.0"></script>
-  <script defer src="js/battlefield.js?v=1.3.0"></script>
-  <script defer src="js/squadsBuffs.js?v=1.3.0"></script>
-  <script defer src="js/rosterCheckin.js?v=1.3.0"></script>
-  <script defer src="js/enemyIntel.js?v=1.3.0"></script>
-  <script defer src="js/liveRoom.js?v=1.3.0"></script>
-  <script defer src="js/app.js?v=1.3.0"></script>
+  <script defer src="js/utils.js?v=1.4.0"></script>
+  <script defer src="js/store.js?v=1.4.0"></script>
+  <script defer src="js/audio.js?v=1.4.0"></script>
+  <script defer src="js/rallySync.js?v=1.4.0"></script>
+  <script defer src="js/battlefield.js?v=1.4.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.4.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.4.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.4.0"></script>
+  <script defer src="js/liveRoom.js?v=1.4.0"></script>
+  <script defer src="js/app.js?v=1.4.0"></script>
 </body>
 </html>

@@ -279,6 +279,8 @@
       marksman: parseKNumber(els.ciMarksman.value),
       attackHero: els.ciAttackHero.value,
       garrisonHero: els.ciGarrisonHero.value,
+      mainHeroes: els.ciMainHeroes ? els.ciMainHeroes.value.trim() : '',
+      charms: els.ciCharms ? els.ciCharms.value.trim() : '',
       preferredRole: els.ciPreferredRole.value,
       castleMarchSec,
       notes: els.ciNotes.value.trim(),
@@ -319,6 +321,8 @@
     els.ciMarksman.value = p.marksman ? formatCompact(p.marksman) : '';
     els.ciAttackHero.value = p.attackHero || 'Jessie Lv5';
     els.ciGarrisonHero.value = p.garrisonHero || 'Patrick Lv5';
+    if (els.ciMainHeroes) els.ciMainHeroes.value = p.mainHeroes || '';
+    if (els.ciCharms) els.ciCharms.value = p.charms || '';
     els.ciPreferredRole.value = p.preferredRole || 'either';
     els.ciCastleMarch.value = p.castleMarchSec != null ? utils.formatMarchSeconds(p.castleMarchSec) : '';
     els.ciNotes.value = p.notes || '';
@@ -502,7 +506,8 @@
             <td>
               <div class="captain-cell">
                 <div class="captain-name-line">${allianceTag}<span>${utils.escapeHtml(p.name)}</span></div>
-                <div class="captain-meta">${utils.escapeHtml([p.furnace, p.power, p.gearTier].filter(Boolean).join(' · '))}</div>
+                <div class="captain-meta">${utils.escapeHtml([p.furnace, p.power, p.gearTier, p.charms].filter(Boolean).join(' · '))}</div>
+                ${p.mainHeroes ? `<div class="captain-meta" style="color:var(--ice-400);">Main: ${utils.escapeHtml(p.mainHeroes)}</div>` : ''}
               </div>
             </td>
             <td><strong>${utils.escapeHtml(p.troopTier || 'T10')}</strong><div class="captain-meta">Cap ${formatCompact(p.marchCap)}</div></td>
@@ -545,6 +550,8 @@
     els.ciMarksman = document.getElementById('ciMarksman');
     els.ciAttackHero = document.getElementById('ciAttackHero');
     els.ciGarrisonHero = document.getElementById('ciGarrisonHero');
+    els.ciMainHeroes = document.getElementById('ciMainHeroes');
+    els.ciCharms = document.getElementById('ciCharms');
     els.ciPreferredRole = document.getElementById('ciPreferredRole');
     els.ciCastleMarch = document.getElementById('ciCastleMarch');
     els.ciNotes = document.getElementById('ciNotes');

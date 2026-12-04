@@ -147,7 +147,7 @@
     if (els.viewerBanner) {
       if (isViewer) {
         els.viewerBanner.classList.remove('hidden');
-        els.viewerBannerText.textContent = `Live Viewer Mode — Synced to room "${session.roomCode}" (${session.onlineCount} online). Editing & launch controls are locked.`;
+        els.viewerBannerText.textContent = `Alliance Member Mode — Synced live to "${session.roomCode}" (${session.onlineCount} online). Submit your heroes & troops in Check-In; rally/map controls are R4/R5 only.`;
       } else {
         els.viewerBanner.classList.add('hidden');
       }
@@ -583,6 +583,7 @@
     els.roomStatusBadge = document.getElementById('roomStatusBadge');
     els.viewerBanner = document.getElementById('viewerModeBanner');
     els.viewerBannerText = document.getElementById('viewerBannerText');
+    els.viewerGoCheckinBtn = document.getElementById('viewerGoCheckinBtn');
     els.viewerUnlockBtn = document.getElementById('viewerUnlockBtn');
 
     els.liveSetupCard = document.getElementById('liveRoomSetupCard');
@@ -640,6 +641,16 @@
 
     els.unlockCommanderBtn.addEventListener('click', unlockCommanderPrompt);
     els.viewerUnlockBtn.addEventListener('click', unlockCommanderPrompt);
+    if (els.viewerGoCheckinBtn) {
+      els.viewerGoCheckinBtn.addEventListener('click', () => {
+        WOS.ui.switchTab('checkin');
+        const nameInput = document.getElementById('ciName');
+        if (nameInput) {
+          nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          nameInput.focus();
+        }
+      });
+    }
     els.lockToViewerBtn.addEventListener('click', switchToViewerMode);
     if (els.setPinBtn) els.setPinBtn.addEventListener('click', setCommanderPinPrompt);
     els.disconnectBtn.addEventListener('click', () => disconnectRoom(false));
