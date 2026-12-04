@@ -56,18 +56,18 @@
       {
         id: uid('cap'),
         name: 'FrostWhale',
-        alliance: 'ICE',
+        alliance: 'OUT',
         role: 'both',
-        power: '265M · FC8',
+        power: '112M · FC3',
         marchTimes: { castle: 36, north: 29, south: 48, east: 41, west: 32 },
         notes: 'Primary Castle Lead · Max Marksman/Infantry charms'
       },
       {
         id: uid('cap'),
         name: 'Valkyrie',
-        alliance: 'ICE',
+        alliance: 'OUT',
         role: 'attack',
-        power: '218M · FC8',
+        power: '96M · FC3',
         marchTimes: { castle: 43, north: 37, south: 41, east: 34, west: 49 },
         notes: 'Double rally partner · Jeronimo/Mia/Greg'
       },

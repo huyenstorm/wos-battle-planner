@@ -30,6 +30,20 @@
     'Other / Low': 35
   };
 
+  const FURNACE_RANK = {
+    'FC8': 10,
+    'FC7': 9,
+    'FC6': 8,
+    'FC5': 7,
+    'FC4': 6,
+    'FC3': 5,
+    'FC2': 4,
+    'FC1': 3,
+    'F30': 2,
+    'F29 or below': 1,
+    'F30 or below': 1
+  };
+
   const TIER_SCORES = {
     'T11': 100,
     'T10 FC5+': 96,
@@ -428,18 +442,18 @@
       return;
     }
     const samples = [
-      { name: 'Nova', alliance: 'ICE', power: '98M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC2', marksTier: 'T10 FC3', gearTier: 'Mythic T1', charms: 'Lv.5 Charms', marchCap: 148000, infantry: 280000, lancer: 210000, marksman: 360000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jessie / Flint / Alonso', defenseLineup: 'Patrick / Flint / Molly', captainLineup: 'Jeronimo / Flint / Alonso', preferredRole: 'attack', castleMarchSec: 39, notes: 'FC3 Inf + Marks ready' },
-      { name: 'Kael', alliance: 'ICE', power: '86M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC2', gearTier: 'Mythic', charms: 'Lv.4 Charms', marchCap: 138000, infantry: 240000, lancer: 190000, marksman: 310000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', offenseLineup: 'Jasser / Molly / Bahiti', defenseLineup: 'Sergey / Flint / Molly', captainLineup: '', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
-      { name: 'Ragnar', alliance: 'ICE', power: '104M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC3', marksTier: 'T10 FC2', gearTier: 'Mythic T1', charms: 'Lv.5 Inf Charms', marchCap: 152000, infantry: 420000, lancer: 250000, marksman: 180000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jeronimo / Philly / Alonso', defenseLineup: 'Patrick / Sergey / Philly', captainLineup: 'Jeronimo / Philly / Alonso', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
-      { name: 'Yuki', alliance: 'ICE', power: '74M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10', marksTier: 'T10 FC1', gearTier: 'Epic T1+', marchCap: 128000, infantry: 210000, lancer: 170000, marksman: 280000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
-      { name: 'Soren', alliance: 'FURY', power: '89M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC2', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 140000, infantry: 360000, lancer: 220000, marksman: 160000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
-      { name: 'Luna', alliance: 'ICE', power: '68M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T10', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 122000, infantry: 190000, lancer: 165000, marksman: 250000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
-      { name: 'Dante', alliance: 'FURY', power: '81M', furnace: 'FC2', troopTier: 'T10 FC1', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 135000, infantry: 240000, lancer: 200000, marksman: 290000, attackHero: 'Jasser Lv5', garrisonHero: 'Walis Bokan Lv5', preferredRole: 'either', castleMarchSec: 42, notes: '' },
-      { name: 'Freya', alliance: 'FURY', power: '72M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 130000, infantry: 330000, lancer: 210000, marksman: 140000, attackHero: 'Seo-yoon Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 41, notes: 'Garrison refill ready' },
-      { name: 'Boreal', alliance: 'ICE', power: '58M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T9', marksTier: 'T10', gearTier: 'Epic', marchCap: 115000, infantry: 170000, lancer: 140000, marksman: 220000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv4', preferredRole: 'either', castleMarchSec: 53, notes: '' },
-      { name: 'Aegis', alliance: 'FURY', power: '77M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 132000, infantry: 380000, lancer: 195000, marksman: 120000, attackHero: 'Other / Low', garrisonHero: 'Ling Xue Lv5', preferredRole: 'garrison', castleMarchSec: 35, notes: 'Parked right on Castle' },
-      { name: 'Kira', alliance: 'ICE', power: '49M', furnace: 'F29 or below', troopTier: 'T9', infTier: 'T9', lanTier: 'T9', marksTier: 'T9', gearTier: 'Epic', marchCap: 105000, infantry: 150000, lancer: 130000, marksman: 190000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 50, notes: '' },
-      { name: 'Tundra', alliance: 'FURY', power: '54M', furnace: 'F30', troopTier: 'T9 FC1', infTier: 'T10', lanTier: 'T9 FC1', marksTier: 'T9 FC1', gearTier: 'Epic', marchCap: 112000, infantry: 200000, lancer: 145000, marksman: 165000, attackHero: 'Jessie Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 49, notes: '' }
+      { name: 'Nova', alliance: 'OUT', power: '98M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC2', marksTier: 'T10 FC3', gearTier: 'Mythic T1', charms: 'Lv.5 Charms', marchCap: 148000, infantry: 280000, lancer: 210000, marksman: 360000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jessie / Flint / Alonso', defenseLineup: 'Patrick / Flint / Molly', captainLineup: 'Jeronimo / Flint / Alonso', preferredRole: 'attack', castleMarchSec: 39, notes: 'FC3 Inf + Marks ready' },
+      { name: 'Kael', alliance: 'OUT', power: '86M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC2', gearTier: 'Mythic', charms: 'Lv.4 Charms', marchCap: 138000, infantry: 240000, lancer: 190000, marksman: 310000, attackHero: 'Jasser Lv5', garrisonHero: 'Sergey Lv5', offenseLineup: 'Jasser / Molly / Bahiti', defenseLineup: 'Sergey / Flint / Molly', captainLineup: '', preferredRole: 'attack', castleMarchSec: 44, notes: '' },
+      { name: 'Ragnar', alliance: 'OUT', power: '104M', furnace: 'FC3', troopTier: 'T10 FC3', infTier: 'T10 FC3', lanTier: 'T10 FC3', marksTier: 'T10 FC2', gearTier: 'Mythic T1', charms: 'Lv.5 Inf Charms', marchCap: 152000, infantry: 420000, lancer: 250000, marksman: 180000, attackHero: 'Jeronimo Lv5', garrisonHero: 'Patrick Lv5', offenseLineup: 'Jeronimo / Philly / Alonso', defenseLineup: 'Patrick / Sergey / Philly', captainLineup: 'Jeronimo / Philly / Alonso', preferredRole: 'garrison', castleMarchSec: 36, notes: 'Infantry specialist' },
+      { name: 'Yuki', alliance: 'OUT', power: '74M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10', marksTier: 'T10 FC1', gearTier: 'Epic T1+', marchCap: 128000, infantry: 210000, lancer: 170000, marksman: 280000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Ling Xue Lv5', preferredRole: 'either', castleMarchSec: 47, notes: '' },
+      { name: 'Soren', alliance: 'OUT', power: '89M', furnace: 'FC2', troopTier: 'T10 FC2', infTier: 'T10 FC2', lanTier: 'T10 FC2', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 140000, infantry: 360000, lancer: 220000, marksman: 160000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv5', preferredRole: 'garrison', castleMarchSec: 38, notes: 'Fast Castle refill' },
+      { name: 'Luna', alliance: 'OUT', power: '68M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T10', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 122000, infantry: 190000, lancer: 165000, marksman: 250000, attackHero: 'Jessie Lv5', garrisonHero: 'Patrick Lv4', preferredRole: 'attack', castleMarchSec: 46, notes: '' },
+      { name: 'Dante', alliance: 'OUT', power: '81M', furnace: 'FC2', troopTier: 'T10 FC1', infTier: 'T10 FC2', lanTier: 'T10 FC1', marksTier: 'T10 FC1', gearTier: 'Mythic', marchCap: 135000, infantry: 240000, lancer: 200000, marksman: 290000, attackHero: 'Jasser Lv5', garrisonHero: 'Walis Bokan Lv5', preferredRole: 'either', castleMarchSec: 42, notes: '' },
+      { name: 'Freya', alliance: 'OUT', power: '72M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 130000, infantry: 330000, lancer: 210000, marksman: 140000, attackHero: 'Seo-yoon Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'garrison', castleMarchSec: 41, notes: 'Garrison refill ready' },
+      { name: 'Boreal', alliance: 'OUT', power: '58M', furnace: 'F30', troopTier: 'T10', infTier: 'T10', lanTier: 'T9', marksTier: 'T10', gearTier: 'Epic', marchCap: 115000, infantry: 170000, lancer: 140000, marksman: 220000, attackHero: 'Jessie Lv5', garrisonHero: 'Sergey Lv4', preferredRole: 'either', castleMarchSec: 53, notes: '' },
+      { name: 'Aegis', alliance: 'OUT', power: '77M', furnace: 'FC1', troopTier: 'T10 FC1', infTier: 'T10 FC1', lanTier: 'T10 FC1', marksTier: 'T10', gearTier: 'Epic T1+', marchCap: 132000, infantry: 380000, lancer: 195000, marksman: 120000, attackHero: 'Other / Low', garrisonHero: 'Ling Xue Lv5', preferredRole: 'garrison', castleMarchSec: 35, notes: 'Parked right on Castle' },
+      { name: 'Kira', alliance: 'OUT', power: '49M', furnace: 'F29 or below', troopTier: 'T9', infTier: 'T9', lanTier: 'T9', marksTier: 'T9', gearTier: 'Epic', marchCap: 105000, infantry: 150000, lancer: 130000, marksman: 190000, attackHero: 'Seo-yoon Lv5', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 50, notes: '' },
+      { name: 'Tundra', alliance: 'OUT', power: '54M', furnace: 'F30', troopTier: 'T9 FC1', infTier: 'T10', lanTier: 'T9 FC1', marksTier: 'T9 FC1', gearTier: 'Epic', marchCap: 112000, infantry: 200000, lancer: 145000, marksman: 165000, attackHero: 'Jessie Lv4', garrisonHero: 'Patrick Lv5', preferredRole: 'either', castleMarchSec: 49, notes: '' }
     ].map((s) => ({ ...s, id: utils.uid('mem'), updatedAt: store.getServerNow() }));
 
     if (WOS.liveRoom && WOS.liveRoom.replaceAllCheckins && WOS.liveRoom.isConnected && WOS.liveRoom.isConnected()) {
@@ -551,6 +565,54 @@
       .join('');
   }
 
+  function matchesFurnaceFilter(p, filterVal) {
+    if (!filterVal || filterVal === 'all') return true;
+    const f = p.furnace || '';
+    if (filterVal === 'FC4+') return (FURNACE_RANK[f] || 0) >= 6;
+    if (filterVal === 'FC_ANY') return (FURNACE_RANK[f] || 0) >= 3;
+    return f === filterVal;
+  }
+
+  function matchesTierFilter(p, filterVal) {
+    if (!filterVal || filterVal === 'all') return true;
+    const tiers = [p.troopTier, p.infTier, p.lanTier, p.marksTier].filter(Boolean);
+    if (tiers.length === 0) return false;
+    if (filterVal === 'T10 FC3+') return tiers.some((t) => getTierScore(t) >= 88);
+    if (filterVal === 'T10_ANY') return tiers.some((t) => /^T1[01]/i.test(t));
+    if (filterVal === 'T9_FC') return tiers.some((t) => /^T9 FC/i.test(t));
+    return tiers.includes(filterVal);
+  }
+
+  function getFilteredSortedCheckins(checkins) {
+    const query = (els.ciSearch?.value || '').trim().toLowerCase();
+    const fFilter = els.ciFurnaceFilter?.value || 'all';
+    const tFilter = els.ciTierFilter?.value || 'all';
+    const sortBy = els.ciSortBy?.value || 'cap-desc';
+
+    const filtered = checkins.filter((p) => {
+      if (!matchesFurnaceFilter(p, fFilter)) return false;
+      if (!matchesTierFilter(p, tFilter)) return false;
+      if (!query) return true;
+      const hay = `${p.name} ${p.alliance} ${p.furnace} ${p.troopTier} ${p.attackHero} ${p.garrisonHero} ${p.offenseLineup} ${p.defenseLineup} ${p.captainLineup} ${p.notes}`.toLowerCase();
+      return hay.includes(query);
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'name-asc') return (a.name || '').localeCompare(b.name || '');
+      if (sortBy === 'furnace-desc') {
+        return (FURNACE_RANK[b.furnace] || 0) - (FURNACE_RANK[a.furnace] || 0) || (b.marchCap || 0) - (a.marchCap || 0);
+      }
+      if (sortBy === 'march-asc') {
+        const am = a.castleMarchSec ?? 9999;
+        const bm = b.castleMarchSec ?? 9999;
+        return am - bm || (a.name || '').localeCompare(b.name || '');
+      }
+      return (b.marchCap || 0) - (a.marchCap || 0);
+    });
+
+    return filtered;
+  }
+
   function render(state) {
     if (!els.checkinTableBody) return;
     const checkins = state.checkins || [];
@@ -576,7 +638,16 @@
     els.checkinEmpty.classList.add('hidden');
     els.checkinTableWrap.classList.remove('hidden');
 
-    const sorted = [...checkins].sort((a, b) => (b.marchCap || 0) - (a.marchCap || 0));
+    const sorted = getFilteredSortedCheckins(checkins);
+    if (sorted.length === 0) {
+      els.checkinTableBody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center; padding: 26px; color: var(--text-secondary);">
+            No battle profiles match the selected Furnace / Troop Tier filter.
+          </td>
+        </tr>`;
+      return;
+    }
     els.checkinTableBody.innerHTML = sorted
       .map((p) => {
         const isCaptain = Boolean(findLinkedCaptain(state, p));
@@ -673,6 +744,10 @@
     els.checkinEmpty = document.getElementById('ciEmptyState');
     els.checkinTableWrap = document.getElementById('ciTableWrap');
     els.checkinTableBody = document.getElementById('ciTableBody');
+    els.ciSearch = document.getElementById('ciSearch');
+    els.ciFurnaceFilter = document.getElementById('ciFurnaceFilter');
+    els.ciTierFilter = document.getElementById('ciTierFilter');
+    els.ciSortBy = document.getElementById('ciSortBy');
   }
 
   function bindEvents() {
@@ -698,6 +773,11 @@
 
     els.applyOptBtn.addEventListener('click', applyRecommendationToSquads);
     els.copyOptBtn.addEventListener('click', copyRecommendations);
+
+    if (els.ciSearch) els.ciSearch.addEventListener('input', () => render(store.getState()));
+    if (els.ciFurnaceFilter) els.ciFurnaceFilter.addEventListener('change', () => render(store.getState()));
+    if (els.ciTierFilter) els.ciTierFilter.addEventListener('change', () => render(store.getState()));
+    if (els.ciSortBy) els.ciSortBy.addEventListener('change', () => render(store.getState()));
 
     els.checkinTableBody.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-action]');

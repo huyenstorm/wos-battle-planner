@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>WOS Battle Planner — SvS Command Center</title>
-  <link rel="stylesheet" href="styles.css?v=1.6.0" />
+  <link rel="stylesheet" href="styles.css?v=1.7.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,7 +24,7 @@
               <span class="pulse-dot"></span> Local Mode
             </span>
             <span class="dot-sep">•</span>
-            <span id="appVersionBadge" class="version-tag">v1.6.0</span>
+            <span id="appVersionBadge" class="version-tag">v1.7.0</span>
           </div>
         </div>
       </div>
@@ -154,7 +154,7 @@
               </div>
               <div class="form-field">
                 <label for="captainAlliance">Alliance Tag</label>
-                <input type="text" id="captainAlliance" placeholder="e.g. [ICE]" maxlength="10" />
+                <input type="text" id="captainAlliance" placeholder="e.g. [OUT]" maxlength="10" />
               </div>
               <div class="form-field">
                 <label for="captainRole">Primary Role</label>
@@ -671,7 +671,7 @@
               </div>
               <div class="form-field">
                 <label for="ciAlliance">Alliance Tag</label>
-                <input type="text" id="ciAlliance" placeholder="e.g. ICE" maxlength="10" />
+                <input type="text" id="ciAlliance" placeholder="e.g. OUT" maxlength="10" />
               </div>
               <div class="form-field">
                 <label for="ciPower">Total Power</label>
@@ -883,6 +883,44 @@
             </div>
           </div>
           <div class="squads-grid" id="ciOptResultsGrid"></div>
+        </div>
+
+        <!-- Checked-In Members Filter & Sort Toolbar -->
+        <div class="toolbar-row" id="ciToolbar">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="ciSearch" placeholder="Search player, alliance, heroes, or notes..." />
+          </div>
+          <div class="toolbar-controls">
+            <select id="ciFurnaceFilter" aria-label="Filter by Furnace level">
+              <option value="all">All Furnaces</option>
+              <option value="FC4+">FC4+</option>
+              <option value="FC3">FC3</option>
+              <option value="FC2">FC2</option>
+              <option value="FC1">FC1</option>
+              <option value="FC_ANY">All FC (FC1+)</option>
+              <option value="F30">F30</option>
+              <option value="F29 or below">F29 or below</option>
+            </select>
+            <select id="ciTierFilter" aria-label="Filter by Troop tier">
+              <option value="all">All Troop Tiers</option>
+              <option value="T11">T11</option>
+              <option value="T10 FC3+">T10 FC3+</option>
+              <option value="T10 FC2">T10 FC2</option>
+              <option value="T10 FC1">T10 FC1</option>
+              <option value="T10_ANY">All T10 (T10+)</option>
+              <option value="T10">T10 (Base)</option>
+              <option value="T9_FC">T9 FC1–FC3</option>
+              <option value="T9">T9 (Base)</option>
+              <option value="T8 or below">T8 or below</option>
+            </select>
+            <select id="ciSortBy" aria-label="Sort checked-in members">
+              <option value="cap-desc">Sort: March Cap (High)</option>
+              <option value="furnace-desc">Sort: Furnace (High)</option>
+              <option value="march-asc">Sort: Castle March (Fast)</option>
+              <option value="name-asc">Sort: Name (A–Z)</option>
+            </select>
+          </div>
         </div>
 
         <!-- Checked-In Members Table -->
@@ -1194,17 +1232,17 @@
   <!-- Firebase Compat SDK (Optional — app works 100% offline if unavailable) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script defer src="js/firebase-config.js?v=1.6.0"></script>
+  <script defer src="js/firebase-config.js?v=1.7.0"></script>
 
-  <script defer src="js/utils.js?v=1.6.0"></script>
-  <script defer src="js/store.js?v=1.6.0"></script>
-  <script defer src="js/audio.js?v=1.6.0"></script>
-  <script defer src="js/rallySync.js?v=1.6.0"></script>
-  <script defer src="js/battlefield.js?v=1.6.0"></script>
-  <script defer src="js/squadsBuffs.js?v=1.6.0"></script>
-  <script defer src="js/rosterCheckin.js?v=1.6.0"></script>
-  <script defer src="js/enemyIntel.js?v=1.6.0"></script>
-  <script defer src="js/liveRoom.js?v=1.6.0"></script>
-  <script defer src="js/app.js?v=1.6.0"></script>
+  <script defer src="js/utils.js?v=1.7.0"></script>
+  <script defer src="js/store.js?v=1.7.0"></script>
+  <script defer src="js/audio.js?v=1.7.0"></script>
+  <script defer src="js/rallySync.js?v=1.7.0"></script>
+  <script defer src="js/battlefield.js?v=1.7.0"></script>
+  <script defer src="js/squadsBuffs.js?v=1.7.0"></script>
+  <script defer src="js/rosterCheckin.js?v=1.7.0"></script>
+  <script defer src="js/enemyIntel.js?v=1.7.0"></script>
+  <script defer src="js/liveRoom.js?v=1.7.0"></script>
+  <script defer src="js/app.js?v=1.7.0"></script>
 </body>
 </html>
