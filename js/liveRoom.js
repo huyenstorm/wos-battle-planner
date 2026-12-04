@@ -391,9 +391,17 @@
     if (!session.roomPinHash) {
       session.role = 'commander';
       if (presenceRef) presenceRef.update({ role: 'commander' }).catch(() => {});
+      if (metaRef) {
+        metaRef.once('value').then((snap) => {
+          if (!snap.val()) {
+            metaRef.set({ createdAt: Date.now(), pinHash: '' }).catch(() => {});
+            pushStateToFirebase(store.getState());
+          }
+        }).catch(() => {});
+      }
       applyRoleToDom();
       renderPanel();
-      WOS.ui.showToast('Switched to Commander Mode');
+      WOS.ui.showToast('Commander Mode unlocked! (Tip: Set a Commander PIN in the Live Room tab)');
       return;
     }
     const pin = global.prompt(`Enter Commander PIN for room "${session.roomCode}":`);
@@ -407,6 +415,23 @@
     } else {
       WOS.ui.showToast('Wrong PIN — staying in Viewer Mode.');
     }
+  }
+
+  function setCommanderPinPrompt() {
+    if (!session.connected || session.role !== 'commander' || !metaRef) return;
+    const newPin = global.prompt(
+      'Enter a new Commander PIN for R4/R5s (or leave blank to remove PIN protection):'
+    );
+    if (newPin === null) return;
+    const hash = simplePinHash(newPin);
+    metaRef.update({ pinHash: hash, updatedAt: Date.now() }).then(
+      () => {
+        session.roomPinHash = hash;
+        renderPanel();
+        WOS.ui.showToast(hash ? 'Commander PIN saved! Only R4/R5s with the PIN can edit.' : 'Commander PIN removed.');
+      },
+      () => WOS.ui.showToast('Could not update PIN — check Firebase rules.')
+    );
   }
 
   function switchToViewerMode() {
@@ -540,6 +565,10 @@
 
       els.unlockCommanderBtn.classList.toggle('hidden', session.role === 'commander');
       els.lockToViewerBtn.classList.toggle('hidden', session.role !== 'commander');
+      if (els.setPinBtn) {
+        els.setPinBtn.classList.toggle('hidden', session.role !== 'commander');
+        els.setPinBtn.textContent = session.roomPinHash ? '🔐 Change PIN (Protected)' : '🔓 Set Commander PIN';
+      }
     } else {
       els.liveSetupCard.classList.remove('hidden');
       els.liveActiveCard.classList.add('hidden');
@@ -572,6 +601,7 @@
     els.copyRoomUrlBtn = document.getElementById('copyRoomUrlBtn');
     els.unlockCommanderBtn = document.getElementById('liveUnlockCommanderBtn');
     els.lockToViewerBtn = document.getElementById('liveLockViewerBtn');
+    els.setPinBtn = document.getElementById('liveSetPinBtn');
     els.disconnectBtn = document.getElementById('liveDisconnectBtn');
 
     els.copySnapshotBtn = document.getElementById('copySnapshotLinkBtn');
@@ -611,6 +641,7 @@
     els.unlockCommanderBtn.addEventListener('click', unlockCommanderPrompt);
     els.viewerUnlockBtn.addEventListener('click', unlockCommanderPrompt);
     els.lockToViewerBtn.addEventListener('click', switchToViewerMode);
+    if (els.setPinBtn) els.setPinBtn.addEventListener('click', setCommanderPinPrompt);
     els.disconnectBtn.addEventListener('click', () => disconnectRoom(false));
 
     els.copySnapshotBtn.addEventListener('click', copySnapshotLink);
