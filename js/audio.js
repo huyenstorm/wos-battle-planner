@@ -151,10 +151,8 @@
     const ctx = ensureContext();
     if (!ctx) return;
 
-    // Iconic obnoxious stadium airhorn: BWAAH! BWAAH! BWAAAAAAAAH!!
-    playAirhornBlast(ctx, 0.0, 0.13, 0.65, false);
-    playAirhornBlast(ctx, 0.16, 0.13, 0.68, false);
-    playAirhornBlast(ctx, 0.32, 0.58, 0.74, true);
+    // One solid, unmistakable stadium airhorn blare
+    playAirhornBlast(ctx, 0.0, 0.72, 0.75, true);
   }
 
   function playImpactChime() {
