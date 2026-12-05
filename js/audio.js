@@ -1,5 +1,5 @@
 /* =========================================================
-   WOS Battle Planner — Tactical Audio & Voice Callouts
+   WOS Battle Planner — Tactical Audio & Stadium Airhorn
    (Zero external files — Web Audio API + SpeechSynthesis)
    ========================================================= */
 (function (global) {
@@ -7,6 +7,18 @@
 
   let audioCtx = null;
   let masterCompressor = null;
+  let brassDriveCurve = null;
+
+  function makeDistortionCurve(amount) {
+    const samples = 1024;
+    const curve = new Float32Array(samples);
+    const deg = Math.PI / 180;
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+    }
+    return curve;
+  }
 
   function ensureContext() {
     if (!audioCtx) {
@@ -14,12 +26,13 @@
       if (Ctx) {
         audioCtx = new Ctx();
         masterCompressor = audioCtx.createDynamicsCompressor();
-        masterCompressor.threshold.setValueAtTime(-12, audioCtx.currentTime);
-        masterCompressor.knee.setValueAtTime(10, audioCtx.currentTime);
-        masterCompressor.ratio.setValueAtTime(8, audioCtx.currentTime);
-        masterCompressor.attack.setValueAtTime(0.003, audioCtx.currentTime);
-        masterCompressor.release.setValueAtTime(0.15, audioCtx.currentTime);
+        masterCompressor.threshold.setValueAtTime(-10, audioCtx.currentTime);
+        masterCompressor.knee.setValueAtTime(8, audioCtx.currentTime);
+        masterCompressor.ratio.setValueAtTime(10, audioCtx.currentTime);
+        masterCompressor.attack.setValueAtTime(0.002, audioCtx.currentTime);
+        masterCompressor.release.setValueAtTime(0.12, audioCtx.currentTime);
         masterCompressor.connect(audioCtx.destination);
+        brassDriveCurve = makeDistortionCurve(32);
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
@@ -45,7 +58,7 @@
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
-    gain.gain.setValueAtTime(gainPeak, Math.max(now + 0.012, now + durationSec - 0.03));
+    gain.gain.setValueAtTime(gainPeak, Math.max(now + 0.012, now + durationSec - 0.025));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
     osc.connect(gain);
@@ -56,49 +69,81 @@
   }
 
   function playCountdownBeep(secondsLeft) {
-    // Crisp, short staccato radar ticks so the LAUNCH horn stands out dramatically
+    // Short, crisp ticks so the stadium airhorn is 100% unmistakable
     if (secondsLeft === 3) {
-      playTone(480, 0.1, 'triangle', 0.2);
+      playTone(480, 0.09, 'triangle', 0.2);
     } else if (secondsLeft === 2) {
-      playTone(560, 0.1, 'triangle', 0.22);
+      playTone(560, 0.09, 'triangle', 0.22);
     } else if (secondsLeft === 1) {
-      playTone(640, 0.11, 'triangle', 0.25);
+      playTone(640, 0.1, 'triangle', 0.25);
     } else if (secondsLeft <= 5 && secondsLeft > 3) {
       playTone(400, 0.07, 'sine', 0.1);
     }
   }
 
-  function playHornBurst(ctx, startOffsetSec, durationSec, baseFreq, peakGain) {
+  /**
+   * Synthesizes one raw stadium / canned airhorn blast using detuned reeds,
+   * attack pitch scoop, brass waveshaper grit, and horn-bell formant boost.
+   */
+  function playAirhornBlast(ctx, startOffsetSec, durationSec, peakGain, dropTail) {
     const now = ctx.currentTime + startOffsetSec;
-    // Layered detuned sawtooth + square oscillators for an unmistakable, obnoxious airhorn/klaxon blast
-    const layers = [
-      { mult: 1.0, detune: 0, type: 'sawtooth', vol: 0.45 },
-      { mult: 1.0, detune: 14, type: 'sawtooth', vol: 0.4 },
-      { mult: 1.0, detune: -14, type: 'square', vol: 0.35 },
-      { mult: 1.5, detune: 6, type: 'sawtooth', vol: 0.32 },
-      { mult: 2.0, detune: -5, type: 'square', vol: 0.25 }
+    const end = now + durationSec;
+
+    // Horn-bell nasal/brassy formant filter
+    const hornPeak = ctx.createBiquadFilter();
+    hornPeak.type = 'peaking';
+    hornPeak.frequency.setValueAtTime(1650, now);
+    hornPeak.Q.setValueAtTime(2.6, now);
+    hornPeak.gain.setValueAtTime(11, now);
+
+    const highCut = ctx.createBiquadFilter();
+    highCut.type = 'lowpass';
+    highCut.frequency.setValueAtTime(3800, now);
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = brassDriveCurve;
+    shaper.oversample = '2x';
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.018);
+    env.gain.setValueAtTime(peakGain, Math.max(now + 0.025, end - 0.045));
+    env.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    shaper.connect(hornPeak);
+    hornPeak.connect(highCut);
+    highCut.connect(env);
+    env.connect(getOutputNode(ctx));
+
+    // Classic canned airhorn dual-reed frequencies (harsh minor-second/tritone buzz + fundamental ~475Hz)
+    const reeds = [
+      { f: 472, detune: 0, type: 'sawtooth', vol: 0.42 },
+      { f: 472, detune: 22, type: 'sawtooth', vol: 0.36 },
+      { f: 472, detune: -19, type: 'square', vol: 0.28 },
+      { f: 595, detune: 11, type: 'sawtooth', vol: 0.34 }, // classic airhorn upper reed clash!
+      { f: 944, detune: -9, type: 'sawtooth', vol: 0.26 },
+      { f: 1190, detune: 15, type: 'sawtooth', vol: 0.2 }
     ];
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.0001, now);
-    masterGain.gain.exponentialRampToValueAtTime(peakGain, now + 0.012);
-    masterGain.gain.setValueAtTime(peakGain, Math.max(now + 0.02, now + durationSec - 0.04));
-    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-    masterGain.connect(getOutputNode(ctx));
-
-    layers.forEach((layer) => {
+    reeds.forEach((reed) => {
       const osc = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      osc.type = layer.type;
-      osc.frequency.setValueAtTime(baseFreq * layer.mult, now);
-      osc.detune.setValueAtTime(layer.detune, now);
-      subGain.gain.setValueAtTime(layer.vol, now);
+      const g = ctx.createGain();
+      osc.type = reed.type;
+      // Signature stadium airhorn pitch scoop on attack!
+      osc.frequency.setValueAtTime(reed.f * 0.91, now);
+      osc.frequency.exponentialRampToValueAtTime(reed.f, now + 0.038);
+      if (dropTail && durationSec > 0.25) {
+        osc.frequency.setValueAtTime(reed.f, end - 0.14);
+        osc.frequency.exponentialRampToValueAtTime(reed.f * 0.96, end);
+      }
+      osc.detune.setValueAtTime(reed.detune, now);
+      g.gain.setValueAtTime(reed.vol, now);
 
-      osc.connect(subGain);
-      subGain.connect(masterGain);
+      osc.connect(g);
+      g.connect(shaper);
 
       osc.start(now);
-      osc.stop(now + durationSec + 0.02);
+      osc.stop(end + 0.02);
     });
   }
 
@@ -106,10 +151,10 @@
     const ctx = ensureContext();
     if (!ctx) return;
 
-    // Obnoxious triple-blast tactical airhorn: BAP! BAP! BAAAAAAAAAP!
-    playHornBurst(ctx, 0.0, 0.11, 587.33, 0.52);   // D5 punch
-    playHornBurst(ctx, 0.14, 0.11, 783.99, 0.56);  // G5 punch
-    playHornBurst(ctx, 0.28, 0.48, 932.33, 0.62);  // Bb5 loud sustained klaxon
+    // Iconic obnoxious stadium airhorn: BWAAH! BWAAH! BWAAAAAAAAH!!
+    playAirhornBlast(ctx, 0.0, 0.13, 0.65, false);
+    playAirhornBlast(ctx, 0.16, 0.13, 0.68, false);
+    playAirhornBlast(ctx, 0.32, 0.58, 0.74, true);
   }
 
   function playImpactChime() {

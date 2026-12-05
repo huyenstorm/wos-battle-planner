@@ -4,7 +4,7 @@
 (function (global) {
   const WOS = (global.WOS = global.WOS || {});
   const { utils, store } = WOS;
-  const APP_VERSION = '1.7.1';
+  const APP_VERSION = '1.7.2';
 
   // Cached DOM references
   const els = {};

@@ -192,7 +192,7 @@
   }
 
   /* ---------- Start / Stop Live Sync Run ---------- */
-  function launchSyncRun(firstLaunchEpochMs, label) {
+  function launchSyncRun(firstLaunchEpochMs, label, options = {}) {
     audio.unlock();
     const state = store.getState();
     const schedule = computeSchedule(state);
@@ -232,6 +232,7 @@
       rallyDurationSec,
       firstLaunchEpochMs,
       impactBaseEpochMs,
+      silentFirstLaunch: Boolean(options.silentFirstLaunch),
       schedule: runSchedule
     };
 
@@ -242,17 +243,6 @@
       s.rallySync.activeRun = run;
     });
 
-    // If immediate launch (0s lead-in), fire launch sound right away for delay=0 captains
-    const now = store.getState() ? store.getServerNow() : Date.now();
-    if (firstLaunchEpochMs <= now + 250) {
-      const firstGroup = runSchedule.filter((r) => r.delaySec === 0);
-      firstGroup.forEach((r) => firedCues.add(`${run.id}:${r.captainId}:0`));
-      if (prefs.soundEnabled) audio.playLaunchChime();
-      if (prefs.voiceEnabled && firstGroup.length) {
-        audio.speak(`${firstGroup.map((r) => r.name).join(' and ')}, launch now!`);
-      }
-    }
-
     WOS.ui.showToast(label || 'Live Rally Sync started!');
     if (els.countdownStage) {
       els.countdownStage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -260,7 +250,7 @@
   }
 
   function startImmediateRun() {
-    launchSyncRun(store.getServerNow(), '1st Captain GO! Counting down next waves...');
+    launchSyncRun(store.getServerNow(), '1st Captain GO! Counting down next waves...', { silentFirstLaunch: true });
   }
 
   function startLeadInRun() {
@@ -434,6 +424,10 @@
     });
 
     groupsByLaunch.forEach((group, launchMs) => {
+      // Skip audio for the 1st captain when triggered via "1st Captain GO (0s)" (also silent for live viewers!)
+      if (run.silentFirstLaunch && launchMs === run.firstLaunchEpochMs) {
+        return;
+      }
       const remMs = launchMs - nowMs;
       const groupKey = `${run.id}:launch:${launchMs}`;
 
