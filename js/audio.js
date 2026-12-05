@@ -1,24 +1,12 @@
 /* =========================================================
-   WOS Battle Planner — Tactical Audio & Stadium Airhorn
-   (Zero external files — Web Audio API + SpeechSynthesis)
+   WOS Battle Planner — Mario Kart Style Race-Start Audio
+   (3: A4 · 2: A4 · 1: A4 · GO!: A5 Full-Octave Blast!)
    ========================================================= */
 (function (global) {
   const WOS = (global.WOS = global.WOS || {});
 
   let audioCtx = null;
   let masterCompressor = null;
-  let brassDriveCurve = null;
-
-  function makeDistortionCurve(amount) {
-    const samples = 1024;
-    const curve = new Float32Array(samples);
-    const deg = Math.PI / 180;
-    for (let i = 0; i < samples; i++) {
-      const x = (i * 2) / samples - 1;
-      curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
-    }
-    return curve;
-  }
 
   function ensureContext() {
     if (!audioCtx) {
@@ -28,11 +16,10 @@
         masterCompressor = audioCtx.createDynamicsCompressor();
         masterCompressor.threshold.setValueAtTime(-10, audioCtx.currentTime);
         masterCompressor.knee.setValueAtTime(8, audioCtx.currentTime);
-        masterCompressor.ratio.setValueAtTime(10, audioCtx.currentTime);
+        masterCompressor.ratio.setValueAtTime(8, audioCtx.currentTime);
         masterCompressor.attack.setValueAtTime(0.002, audioCtx.currentTime);
         masterCompressor.release.setValueAtTime(0.12, audioCtx.currentTime);
         masterCompressor.connect(audioCtx.destination);
-        brassDriveCurve = makeDistortionCurve(32);
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
@@ -45,119 +32,75 @@
     return masterCompressor || ctx.destination;
   }
 
-  function playTone(freq, durationSec, type = 'sine', gainPeak = 0.2, delaySec = 0) {
+  /**
+   * Plays a crisp, punchy retro-arcade race-start light tone.
+   */
+  function playRaceTone(baseFreq, durationSec, peakGain, isGoLight) {
     const ctx = ensureContext();
     if (!ctx) return;
 
-    const now = ctx.currentTime + delaySec;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
-    gain.gain.setValueAtTime(gainPeak, Math.max(now + 0.012, now + durationSec - 0.025));
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    osc.connect(gain);
-    gain.connect(getOutputNode(ctx));
-
-    osc.start(now);
-    osc.stop(now + durationSec + 0.02);
-  }
-
-  function playCountdownBeep(secondsLeft) {
-    // Short, crisp ticks so the stadium airhorn is 100% unmistakable
-    if (secondsLeft === 3) {
-      playTone(480, 0.09, 'triangle', 0.2);
-    } else if (secondsLeft === 2) {
-      playTone(560, 0.09, 'triangle', 0.22);
-    } else if (secondsLeft === 1) {
-      playTone(640, 0.1, 'triangle', 0.25);
-    } else if (secondsLeft <= 5 && secondsLeft > 3) {
-      playTone(400, 0.07, 'sine', 0.1);
-    }
-  }
-
-  /**
-   * Synthesizes one raw stadium / canned airhorn blast using detuned reeds,
-   * attack pitch scoop, brass waveshaper grit, and horn-bell formant boost.
-   */
-  function playAirhornBlast(ctx, startOffsetSec, durationSec, peakGain, dropTail) {
-    const now = ctx.currentTime + startOffsetSec;
+    const now = ctx.currentTime;
     const end = now + durationSec;
 
-    // Horn-bell nasal/brassy formant filter (bright high-pitched canned airhorn range)
-    const hornPeak = ctx.createBiquadFilter();
-    hornPeak.type = 'peaking';
-    hornPeak.frequency.setValueAtTime(2350, now);
-    hornPeak.Q.setValueAtTime(2.4, now);
-    hornPeak.gain.setValueAtTime(12, now);
-
-    const highCut = ctx.createBiquadFilter();
-    highCut.type = 'lowpass';
-    highCut.frequency.setValueAtTime(5200, now);
-
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = brassDriveCurve;
-    shaper.oversample = '2x';
+    // Gentle low-pass to keep the square/sawtooth bright & iconic without ear-piercing harshness
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(isGoLight ? 4600 : 2800, now);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
-    env.gain.setValueAtTime(peakGain, Math.max(now + 0.025, end - 0.045));
+    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.01);
+    env.gain.setValueAtTime(peakGain, Math.max(now + 0.02, end - (isGoLight ? 0.14 : 0.045)));
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
-    shaper.connect(hornPeak);
-    hornPeak.connect(highCut);
-    highCut.connect(env);
+    filter.connect(env);
     env.connect(getOutputNode(ctx));
 
-    // High-pitched piercing canned airhorn dual-reed frequencies (~785Hz + ~990Hz clash)
-    const reeds = [
-      { f: 785, detune: 0, type: 'sawtooth', vol: 0.44 },
-      { f: 785, detune: 20, type: 'sawtooth', vol: 0.36 },
-      { f: 785, detune: -18, type: 'square', vol: 0.28 },
-      { f: 990, detune: 12, type: 'sawtooth', vol: 0.36 },
-      { f: 1570, detune: -8, type: 'sawtooth', vol: 0.26 },
-      { f: 1980, detune: 14, type: 'sawtooth', vol: 0.22 }
-    ];
+    // Layered pure fundamental + bright arcade square/sawtooth harmonics
+    const voices = isGoLight
+      ? [
+          { freq: baseFreq, detune: 0, type: 'triangle', vol: 0.55 },
+          { freq: baseFreq, detune: 5, type: 'sawtooth', vol: 0.34 },
+          { freq: baseFreq, detune: -5, type: 'square', vol: 0.24 },
+          { freq: baseFreq * 2, detune: 0, type: 'sine', vol: 0.22 }
+        ]
+      : [
+          { freq: baseFreq, detune: 0, type: 'triangle', vol: 0.6 },
+          { freq: baseFreq, detune: 3, type: 'square', vol: 0.26 },
+          { freq: baseFreq * 2, detune: 0, type: 'sine', vol: 0.14 }
+        ];
 
-    reeds.forEach((reed) => {
+    voices.forEach((v) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = reed.type;
-      // Signature stadium airhorn pitch scoop on attack!
-      osc.frequency.setValueAtTime(reed.f * 0.91, now);
-      osc.frequency.exponentialRampToValueAtTime(reed.f, now + 0.038);
-      if (dropTail && durationSec > 0.25) {
-        osc.frequency.setValueAtTime(reed.f, end - 0.14);
-        osc.frequency.exponentialRampToValueAtTime(reed.f * 0.96, end);
-      }
-      osc.detune.setValueAtTime(reed.detune, now);
-      g.gain.setValueAtTime(reed.vol, now);
+      osc.type = v.type;
+      osc.frequency.setValueAtTime(v.freq, now);
+      osc.detune.setValueAtTime(v.detune, now);
+      g.gain.setValueAtTime(v.vol, now);
 
       osc.connect(g);
-      g.connect(shaper);
+      g.connect(filter);
 
       osc.start(now);
       osc.stop(end + 0.02);
     });
   }
 
-  function playLaunchChime() {
-    const ctx = ensureContext();
-    if (!ctx) return;
+  function playCountdownBeep(secondsLeft) {
+    // Classic Mario Kart red lights: 3, 2, 1 all play the SAME crisp A4 (440 Hz) tone!
+    if (secondsLeft === 3 || secondsLeft === 2 || secondsLeft === 1) {
+      playRaceTone(440, 0.24, 0.42, false);
+    }
+  }
 
-    // One solid, unmistakable stadium airhorn blare
-    playAirhornBlast(ctx, 0.0, 0.72, 0.75, true);
+  function playLaunchChime() {
+    // Classic Mario Kart GREEN LIGHT (GO!): ONE FULL OCTAVE UP (A5 = 880 Hz), long & loud!
+    playRaceTone(880, 0.78, 0.62, true);
   }
 
   function playImpactChime() {
-    playTone(659.25, 0.14, 'square', 0.22, 0);
-    playTone(987.77, 0.32, 'sawtooth', 0.25, 0.12);
+    playRaceTone(659.25, 0.16, 0.3, false);
+    setTimeout(() => playRaceTone(987.77, 0.32, 0.38, true), 140);
   }
 
   function speak(text) {
@@ -177,12 +120,12 @@
   function testSound(voiceEnabled) {
     ensureContext();
     playCountdownBeep(3);
-    setTimeout(() => playCountdownBeep(2), 450);
-    setTimeout(() => playCountdownBeep(1), 900);
+    setTimeout(() => playCountdownBeep(2), 750);
+    setTimeout(() => playCountdownBeep(1), 1500);
     setTimeout(() => {
       playLaunchChime();
-      if (voiceEnabled) speak('Launch now!');
-    }, 1350);
+      if (voiceEnabled) speak('Go!');
+    }, 2250);
   }
 
   WOS.audio = {
