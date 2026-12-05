@@ -6,12 +6,20 @@
   const WOS = (global.WOS = global.WOS || {});
 
   let audioCtx = null;
+  let masterCompressor = null;
 
   function ensureContext() {
     if (!audioCtx) {
       const Ctx = global.AudioContext || global.webkitAudioContext;
       if (Ctx) {
         audioCtx = new Ctx();
+        masterCompressor = audioCtx.createDynamicsCompressor();
+        masterCompressor.threshold.setValueAtTime(-12, audioCtx.currentTime);
+        masterCompressor.knee.setValueAtTime(10, audioCtx.currentTime);
+        masterCompressor.ratio.setValueAtTime(8, audioCtx.currentTime);
+        masterCompressor.attack.setValueAtTime(0.003, audioCtx.currentTime);
+        masterCompressor.release.setValueAtTime(0.15, audioCtx.currentTime);
+        masterCompressor.connect(audioCtx.destination);
       }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
@@ -20,7 +28,11 @@
     return audioCtx;
   }
 
-  function playTone(freq, durationSec, type = 'sine', gainPeak = 0.18, delaySec = 0) {
+  function getOutputNode(ctx) {
+    return masterCompressor || ctx.destination;
+  }
+
+  function playTone(freq, durationSec, type = 'sine', gainPeak = 0.2, delaySec = 0) {
     const ctx = ensureContext();
     if (!ctx) return;
 
@@ -32,38 +44,77 @@
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
+    gain.gain.setValueAtTime(gainPeak, Math.max(now + 0.012, now + durationSec - 0.03));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOutputNode(ctx));
 
     osc.start(now);
     osc.stop(now + durationSec + 0.02);
   }
 
   function playCountdownBeep(secondsLeft) {
-    // 3, 2, 1 ascending pitch tension
+    // Crisp, short staccato radar ticks so the LAUNCH horn stands out dramatically
     if (secondsLeft === 3) {
-      playTone(520, 0.14, 'triangle', 0.16);
+      playTone(480, 0.1, 'triangle', 0.2);
     } else if (secondsLeft === 2) {
-      playTone(620, 0.14, 'triangle', 0.19);
+      playTone(560, 0.1, 'triangle', 0.22);
     } else if (secondsLeft === 1) {
-      playTone(740, 0.18, 'triangle', 0.22);
+      playTone(640, 0.11, 'triangle', 0.25);
     } else if (secondsLeft <= 5 && secondsLeft > 3) {
-      playTone(420, 0.08, 'sine', 0.09);
+      playTone(400, 0.07, 'sine', 0.1);
     }
   }
 
+  function playHornBurst(ctx, startOffsetSec, durationSec, baseFreq, peakGain) {
+    const now = ctx.currentTime + startOffsetSec;
+    // Layered detuned sawtooth + square oscillators for an unmistakable, obnoxious airhorn/klaxon blast
+    const layers = [
+      { mult: 1.0, detune: 0, type: 'sawtooth', vol: 0.45 },
+      { mult: 1.0, detune: 14, type: 'sawtooth', vol: 0.4 },
+      { mult: 1.0, detune: -14, type: 'square', vol: 0.35 },
+      { mult: 1.5, detune: 6, type: 'sawtooth', vol: 0.32 },
+      { mult: 2.0, detune: -5, type: 'square', vol: 0.25 }
+    ];
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.exponentialRampToValueAtTime(peakGain, now + 0.012);
+    masterGain.gain.setValueAtTime(peakGain, Math.max(now + 0.02, now + durationSec - 0.04));
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    masterGain.connect(getOutputNode(ctx));
+
+    layers.forEach((layer) => {
+      const osc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      osc.type = layer.type;
+      osc.frequency.setValueAtTime(baseFreq * layer.mult, now);
+      osc.detune.setValueAtTime(layer.detune, now);
+      subGain.gain.setValueAtTime(layer.vol, now);
+
+      osc.connect(subGain);
+      subGain.connect(masterGain);
+
+      osc.start(now);
+      osc.stop(now + durationSec + 0.02);
+    });
+  }
+
   function playLaunchChime() {
-    // Crisp high-energy tactical launch double chime
-    playTone(880, 0.16, 'triangle', 0.24, 0);
-    playTone(1174.66, 0.32, 'triangle', 0.26, 0.11);
+    const ctx = ensureContext();
+    if (!ctx) return;
+
+    // Obnoxious triple-blast tactical airhorn: BAP! BAP! BAAAAAAAAAP!
+    playHornBurst(ctx, 0.0, 0.11, 587.33, 0.52);   // D5 punch
+    playHornBurst(ctx, 0.14, 0.11, 783.99, 0.56);  // G5 punch
+    playHornBurst(ctx, 0.28, 0.48, 932.33, 0.62);  // Bb5 loud sustained klaxon
   }
 
   function playImpactChime() {
-    playTone(659.25, 0.14, 'sine', 0.16, 0);
-    playTone(987.77, 0.28, 'sine', 0.18, 0.12);
+    playTone(659.25, 0.14, 'square', 0.22, 0);
+    playTone(987.77, 0.32, 'sawtooth', 0.25, 0.12);
   }
 
   function speak(text) {
@@ -71,8 +122,8 @@
     try {
       global.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 1.12;
-      utter.pitch = 1.0;
+      utter.rate = 1.15;
+      utter.pitch = 1.05;
       utter.volume = 1.0;
       global.speechSynthesis.speak(utter);
     } catch (_) {
@@ -83,12 +134,12 @@
   function testSound(voiceEnabled) {
     ensureContext();
     playCountdownBeep(3);
-    setTimeout(() => playCountdownBeep(2), 380);
-    setTimeout(() => playCountdownBeep(1), 760);
+    setTimeout(() => playCountdownBeep(2), 450);
+    setTimeout(() => playCountdownBeep(1), 900);
     setTimeout(() => {
       playLaunchChime();
       if (voiceEnabled) speak('Launch now!');
-    }, 1140);
+    }, 1350);
   }
 
   WOS.audio = {
