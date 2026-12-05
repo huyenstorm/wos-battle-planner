@@ -89,16 +89,16 @@
     const now = ctx.currentTime + startOffsetSec;
     const end = now + durationSec;
 
-    // Horn-bell nasal/brassy formant filter
+    // Horn-bell nasal/brassy formant filter (bright high-pitched canned airhorn range)
     const hornPeak = ctx.createBiquadFilter();
     hornPeak.type = 'peaking';
-    hornPeak.frequency.setValueAtTime(1650, now);
-    hornPeak.Q.setValueAtTime(2.6, now);
-    hornPeak.gain.setValueAtTime(11, now);
+    hornPeak.frequency.setValueAtTime(2350, now);
+    hornPeak.Q.setValueAtTime(2.4, now);
+    hornPeak.gain.setValueAtTime(12, now);
 
     const highCut = ctx.createBiquadFilter();
     highCut.type = 'lowpass';
-    highCut.frequency.setValueAtTime(3800, now);
+    highCut.frequency.setValueAtTime(5200, now);
 
     const shaper = ctx.createWaveShaper();
     shaper.curve = brassDriveCurve;
@@ -106,7 +106,7 @@
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.018);
+    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.015);
     env.gain.setValueAtTime(peakGain, Math.max(now + 0.025, end - 0.045));
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
@@ -115,14 +115,14 @@
     highCut.connect(env);
     env.connect(getOutputNode(ctx));
 
-    // Classic canned airhorn dual-reed frequencies (harsh minor-second/tritone buzz + fundamental ~475Hz)
+    // High-pitched piercing canned airhorn dual-reed frequencies (~785Hz + ~990Hz clash)
     const reeds = [
-      { f: 472, detune: 0, type: 'sawtooth', vol: 0.42 },
-      { f: 472, detune: 22, type: 'sawtooth', vol: 0.36 },
-      { f: 472, detune: -19, type: 'square', vol: 0.28 },
-      { f: 595, detune: 11, type: 'sawtooth', vol: 0.34 }, // classic airhorn upper reed clash!
-      { f: 944, detune: -9, type: 'sawtooth', vol: 0.26 },
-      { f: 1190, detune: 15, type: 'sawtooth', vol: 0.2 }
+      { f: 785, detune: 0, type: 'sawtooth', vol: 0.44 },
+      { f: 785, detune: 20, type: 'sawtooth', vol: 0.36 },
+      { f: 785, detune: -18, type: 'square', vol: 0.28 },
+      { f: 990, detune: 12, type: 'sawtooth', vol: 0.36 },
+      { f: 1570, detune: -8, type: 'sawtooth', vol: 0.26 },
+      { f: 1980, detune: 14, type: 'sawtooth', vol: 0.22 }
     ];
 
     reeds.forEach((reed) => {
